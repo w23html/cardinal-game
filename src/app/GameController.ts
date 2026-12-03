@@ -129,6 +129,19 @@ export class GameController implements GameCommands {
     this.persist();
   }
 
+  /** Leave the difficulty screen before a minigame starts. An armed tell is put back. */
+  cancelSelection(): void {
+    if (this.state.phase !== "difficulty") return;
+    const item = tellItem(this.state);
+    if (this.tellArmed && item.pendingChargeCents > 0 && item.usesLeft === 0) {
+      item.usesLeft = this.tellUses();
+      item.pendingChargeCents = 0;
+      this.tellArmed = false;
+    }
+    this.pendingAction = null;
+    this.setPhase("schedule");
+  }
+
   selectAction(type: ActionType): void {
     if (this.state.phase !== "schedule") return;
     const day = this.state.days[this.state.day];
@@ -329,15 +342,22 @@ export class GameController implements GameCommands {
       }
     } else if (result.gameId === "stock") {
       const detail = result.detail as StockResultDetail;
-      const name = detail.usedClueStock ? "澜羽托运" : detail.stockId;
-      applyCents(state, result.deltaCents, "stock", `炒股 ${name}`, state.slot);
+      const stockName = detail.usedClueStock
+        ? "澜羽托运"
+        : detail.stockId === "northreef_shipping"
+          ? "北矶航业"
+          : detail.stockId === "goldport_appraisal"
+            ? "金港公估"
+            : "未开仓";
+      const stockNote = detail.ticks === 0 ? "未开仓" : stockName;
+      applyCents(state, result.deltaCents, "stock", stockNote, state.slot);
     } else {
       const detail = result.detail as WorkResultDetail;
       applyCents(
         state,
         result.deltaCents,
         "work",
-        `查错账 找出 ${detail.found}/${detail.spots}`,
+        `找出 ${detail.found}/${detail.spots}`,
         state.slot,
       );
     }
@@ -441,7 +461,7 @@ export class GameController implements GameCommands {
 }
 
 function blackjackNote(detail: BlackjackResultDetail): string {
-  return `21 点 ${detail.handsWon} 胜 ${detail.handsLost} 负 · 净变化另计退本`;
+  return `${detail.handsWon} 胜 ${detail.handsLost} 负`;
 }
 
 export function describeGold(cents: number): string {

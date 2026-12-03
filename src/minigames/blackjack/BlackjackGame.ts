@@ -35,6 +35,8 @@ export function createBlackjackGame(file: BlackjackFile): MiniGame {
       rules.className = "lede";
       rules.textContent =
         "12 点以下要牌，17 点及以上停牌，12–16 看庄家明牌：7 及以上要，6 及以下停。跟牌则这一把等于掷出的输赢。没有加倍、分牌、保险。";
+      const cards = document.createElement("div");
+      cards.className = "card-row";
       const betRow = document.createElement("div");
       betRow.className = "card-row";
       const betInput = document.createElement("input");
@@ -55,11 +57,20 @@ export function createBlackjackGame(file: BlackjackFile): MiniGame {
       pending.textContent = file.dealerTellEffect.note;
 
       betRow.append(betInput, minBtn, recBtn, maxBtn, deal, hit, stand, next, leave, tell);
-      controls.append(title, rules, message, betRow, debug, pending);
+      controls.append(title, rules, cards, message, betRow, debug, pending);
 
       const redraw = () => {
         const snap = session.snapshot();
         table?.render(snap.playerCards, snap.dealerCards);
+        cards.replaceChildren();
+        const dealerLabel = document.createElement("span");
+        dealerLabel.textContent = "庄";
+        cards.append(dealerLabel);
+        for (const card of snap.dealerCards) cards.append(domCard(card));
+        const playerLabel = document.createElement("span");
+        playerLabel.textContent = "你";
+        cards.append(playerLabel);
+        for (const card of snap.playerCards) cards.append(domCard(card));
         message.textContent = `${snap.message}  暂计 ${formatGold(snap.sessionGoldCents)} 金 · 已打 ${snap.handsDone}/${snap.maxHands} · 胜率 ${snap.winRate.toFixed(2)}${snap.tellActive ? "（含破绽）" : ""}`;
         debug.textContent = snap.debug ? `调试 ${snap.debug}` : "调试：这一把结算后显示 rolled / actual / 是否退本。";
         const betting = snap.phase === "bet";
@@ -129,14 +140,18 @@ export function createBlackjackGame(file: BlackjackFile): MiniGame {
         onResult(result);
       };
 
-      void mountBlackjackTable(canvasHost).then((view) => {
-        if (stopped) {
-          view.destroy();
-          return;
-        }
-        table = view;
-        redraw();
-      });
+      void mountBlackjackTable(canvasHost)
+        .then((view) => {
+          if (stopped) {
+            view.destroy();
+            return;
+          }
+          table = view;
+          redraw();
+        })
+        .catch(() => {
+          canvasHost.textContent = "牌桌画面没有起来，牌面文字仍可操作。";
+        });
       redraw();
 
       return {
@@ -148,6 +163,19 @@ export function createBlackjackGame(file: BlackjackFile): MiniGame {
       };
     },
   };
+}
+
+function domCard(card: { rank: string; suit: string } | null): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "bj-card";
+  if (!card) {
+    el.classList.add("back");
+    el.textContent = "?";
+    return el;
+  }
+  if (card.suit === "heart" || card.suit === "diamond") el.classList.add("red");
+  el.textContent = card.rank;
+  return el;
 }
 
 function button(label: string): HTMLButtonElement {

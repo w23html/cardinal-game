@@ -51,6 +51,9 @@ export function DifficultyScreen({ game }: { game: GameController }) {
         <button className="primary" type="button" onClick={() => game.selectDifficulty(picked)}>
           进入
         </button>
+        <button type="button" onClick={() => game.cancelSelection()}>
+          返回日程
+        </button>
       </div>
     </section>
   );

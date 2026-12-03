@@ -62,8 +62,9 @@ export async function mountBlackjackTable(host: HTMLElement): Promise<BlackjackT
       paint(player, 118, "你");
     },
     destroy() {
+      const canvas = app.canvas;
       app.destroy(true);
-      app.canvas.remove();
+      canvas?.remove();
     },
   };
 }
