@@ -25,7 +25,13 @@ body {
     radial-gradient(900px 500px at 100% 0%, rgba(120, 60, 90, 0.2), transparent 45%),
     var(--night);
 }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+input[type="number"] {
+  background: #140e1c;
+  border: 1px solid var(--line);
+  padding: 0.45rem 0.5rem;
+  width: 5.2rem;
+}
 button {
   background: transparent;
   border: 1px solid var(--line);

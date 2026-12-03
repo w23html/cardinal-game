@@ -210,6 +210,10 @@ export class GameController implements GameCommands {
     if (this.state.phase !== "minigame" || !this.activeConfig || this.running) return;
     this.running = true;
     this.resultApplied = false;
+    if (host.dataset) {
+      host.dataset.seed = String(this.state.seed);
+      host.dataset.draw = String(this.state.economy.ledger.length);
+    }
     const onTell = () => this.useDealerTell();
     host.addEventListener("request-dealer-tell", onTell);
     const game = this.resolveGame(this.activeConfig.gameId);
