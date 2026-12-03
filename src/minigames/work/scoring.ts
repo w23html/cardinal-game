@@ -31,7 +31,7 @@ export interface WorkScore extends WorkResultDetail {
 
 /**
  * 满额 = (底薪 + 每处 × 错误行数) × 疲惫工资倍率，记到分。
- * 实发 = floor(满额 × max(0, 正确勾选 − penalty × 误标) ÷ 错误行数)。
+ * 实发向下取整到整金，只在最后取整一次：floor(fullCents × score / 错误行数 / 100) × 100。
  * Accuracy tables are sim-only and are not rolled here.
  */
 export function scoreWork(input: WorkScoreInput): WorkScore {

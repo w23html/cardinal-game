@@ -3,7 +3,7 @@
   "skillBaseAccuracy": { "novice": 0.55, "normal": 0.7, "expert": 0.85 },
   "demoGrantsEvidenceItems": false,
   "misMark": { "payForThatSpot": false, "deductBase": false },
-  "payout": "floor(满额 * max(0, 正确勾选数 - falseMarkPenalty * 误标数) / 错误行总数)",
+  "payout": "floor_to_whole_gold(fullCents * max(0, correct - falseMarkPenalty * false) / errorRows / 100) * 100",
   "fullPay": "base + perSpot * 错误行总数，再乘疲惫工资倍率",
   "falseMarkPenalty": 1,
   "maxMarksUi": "forbid_over_cap",

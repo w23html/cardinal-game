@@ -40,8 +40,16 @@ describe("work payout", () => {
     );
     expect(partial.found).toBe(2);
     expect(partial.falsePositives).toBe(1);
-    expect(partial.paidCents).toBe(workPaidCents({ fullCents: 700, correctMarks: 2, falseMarks: 1, errorRows: 3 }));
-    expect(partial.paidCents).toBe(Math.floor((700 * 1) / 3));
+    expect(partial.paidCents).toBe(200);
+    const twoClean = scoreWork(
+      input({ rows, selectedIds: new Set([errors[0], errors[1]]), day: 1, baseGold: 4, perSpotGold: 1 }),
+    );
+    expect(twoClean.found).toBe(2);
+    expect(twoClean.falsePositives).toBe(0);
+    expect(twoClean.paidCents).toBe(400);
+    expect(twoClean.paidCents).toBe(
+      workPaidCents({ fullCents: 700, correctMarks: 2, falseMarks: 0, errorRows: 3 }),
+    );
     const wiped = scoreWork(
       input({
         rows,
@@ -61,9 +69,27 @@ describe("work payout", () => {
     const ids = new Set(rows.filter((row) => row.isError).map((row) => row.id));
     const tired = scoreWork(input({ rows, selectedIds: ids, day: 1, baseGold: 4, perSpotGold: 1, fatigueTier: 1 }));
     expect(tired.fullCents).toBe(560);
-    expect(tired.paidCents).toBe(560);
+    expect(tired.paidCents).toBe(500);
+    const twoAfterWage = scoreWork(
+      input({
+        rows,
+        selectedIds: new Set([...ids].slice(0, 2)),
+        day: 1,
+        baseGold: 4,
+        perSpotGold: 1,
+        fatigueTier: 1,
+      }),
+    );
+    expect(twoAfterWage.fullCents).toBe(560);
+    expect(twoAfterWage.found).toBe(2);
+    expect(twoAfterWage.falsePositives).toBe(0);
+    // 560 × 2 / 3 / 100 = 3.733…, floored once to 3 gold. Flooring the 5.6金 full pay to 6金 first would pay 4.
+    expect(twoAfterWage.paidCents).toBe(Math.floor((560 * 2) / 3 / 100) * 100);
+    expect(twoAfterWage.paidCents).toBe(300);
+    expect(twoAfterWage.paidCents).not.toBe(Math.floor((560 * 2) / 3));
     const worse = scoreWork(input({ rows, selectedIds: ids, day: 1, baseGold: 4, perSpotGold: 1, fatigueTier: 2 }));
-    expect(worse.paidCents).toBe(420);
+    expect(worse.fullCents).toBe(420);
+    expect(worse.paidCents).toBe(400);
     expect(adjustedWorkAccuracy(0.7, -0.1)).toBeCloseTo(0.6);
   });
 

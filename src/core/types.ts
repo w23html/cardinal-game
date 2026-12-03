@@ -249,8 +249,10 @@ export function resolveWorkMaxMarks(errorRows: number, configured?: number): num
 }
 
 /**
- * 实发 = floor(满额 × max(0, 正确勾选数 − falseMarkPenalty × 误标数) ÷ 错误行总数)。
- * 满额 =（底薪 + 每处奖励 × 错误行数）再乘疲惫工资倍率（到分）。
+ * 实发向下取整到整金，整个比例只在最后取整一次（v0.8.2）。
+ * paidCents = floor(fullCents × score / errorRows / 100) × 100
+ * score = max(0, 正确勾选数 − falseMarkPenalty × 误标数)
+ * fullCents 已是满额（底薪 + 每处 × 错误行数）乘过疲惫工资倍率后的分，中间不再取整。
  * v0.3.8 发布前使用默认 penalty=1。
  */
 export function workPaidCents(opts: {
@@ -263,7 +265,7 @@ export function workPaidCents(opts: {
   if (opts.errorRows <= 0) return 0;
   const penalty = opts.falseMarkPenalty ?? WORK_FALSE_MARK_PENALTY_DEFAULT;
   const score = Math.max(0, opts.correctMarks - penalty * opts.falseMarks);
-  return Math.floor((opts.fullCents * score) / opts.errorRows);
+  return Math.floor((opts.fullCents * score) / opts.errorRows / 100) * 100;
 }
 
 export interface WorkResultDetail {

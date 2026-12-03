@@ -1,6 +1,6 @@
 # 玩法 Demo 轻量技术框架与接口规范
 
-- 文档版本：v0.8.1
+- 文档版本：v0.8.2
 - 日期：2026-12-04（Asia/Shanghai）
 - 仓库：https://github.com/w23html/cardinal-game（`main`，当前为空）
 - 技术栈（已定）：TypeScript + Vite + React（日程 / 菜单 / 结算 / 查错账 UI）+ PixiJS（21 点、K 线画面与动画）
@@ -9,6 +9,10 @@
 - 正式数值表：`/workspace/planning/params_v0.3.7.json`（策划已定为第一章经济正式表；经济数字与前一正式表相同。对齐来源以 JSON `aligned_story` 为准：剧情提案 v0.4.1（铜印加强版已由 Cardinal 转达定为第一章真相；v0.4.2 仅定稿收尾、结构不变，不必等））
 
 ## 变更记录
+
+### v0.8.2（2026-12-04，Asia/Shanghai）
+
+查错账实发的 `floor` 改为向下取整到**整金**，不是取到分。满额先乘疲惫工资倍率得到 `fullCents`（分），`score = max(0, 正确勾选数 − falseMarkPenalty × 误标数)`，实发（分）= `Math.floor(fullCents * score / errorRows / 100) * 100`。整个比例只在最后取整一次，中间不再提前取整。标准档 D1 满额 7 金、3 个错行：全对 7 金；对 2 错 1 为 2 金；对 2 无误标为 4 金；不标为 0 金。
 
 ### v0.8.1（2026-12-04，Asia/Shanghai）
 
@@ -519,8 +523,10 @@ export function resolveWorkMaxMarks(errorRows: number, configured?: number): num
 }
 
 /**
- * 实发 = floor(满额 × max(0, 正确勾选数 − falseMarkPenalty × 误标数) ÷ 错误行总数)。
- * 满额 =（底薪 + 每处奖励 × 错误行数）再乘疲惫工资倍率（到分）。
+ * 实发向下取整到整金，只在最后取整一次（v0.8.2）。
+ * paidCents = floor(fullCents × score / errorRows / 100) × 100
+ * score = max(0, 正确勾选数 − falseMarkPenalty × 误标数)
+ * fullCents 已是满额乘过疲惫工资倍率后的分，中间不再取整。
  * v0.3.8 发布前使用默认 penalty=1。
  */
 export function workPaidCents(opts: {
@@ -533,7 +539,7 @@ export function workPaidCents(opts: {
   if (opts.errorRows <= 0) return 0;
   const penalty = opts.falseMarkPenalty ?? WORK_FALSE_MARK_PENALTY_DEFAULT;
   const score = Math.max(0, opts.correctMarks - penalty * opts.falseMarks);
-  return Math.floor((opts.fullCents * score) / opts.errorRows);
+  return Math.floor((opts.fullCents * score) / opts.errorRows / 100) * 100;
 }
 
 export interface WorkResultDetail {
@@ -1169,7 +1175,7 @@ D3 处数已确认，与 params `errors_by_day` 第三项及 D2 相同：简单 
   "skillBaseAccuracy": { "novice": 0.55, "normal": 0.70, "expert": 0.85 },
   "demoGrantsEvidenceItems": false,
   "misMark": { "payForThatSpot": false, "deductBase": false },
-  "payout": "floor(满额 * max(0, 正确勾选数 - falseMarkPenalty * 误标数) / 错误行总数)",
+  "payout": "floor_to_whole_gold(fullCents * max(0, correct - falseMarkPenalty * false) / errorRows / 100) * 100",
   "fullPay": "base + perSpot * 错误行总数，再乘疲惫工资倍率",
   "falseMarkPenalty": 1,
   "maxMarks": "errorRows + 1",
@@ -1223,7 +1229,7 @@ D3 处数已确认，与 params `errors_by_day` 第三项及 D2 相同：简单 
 }
 ```
 
-结算：满额 = 底薪 + 每处奖励 × 错误行总数，再乘疲惫工资倍率；实发 = `floor(满额 × max(0, 正确勾选数 − falseMarkPenalty × 误标数) ÷ 错误行总数)`。默认 `falseMarkPenalty=1`、勾选上限 `maxMarks=错误行数+1`，超出上限的勾选必须在 UI 禁止，不得事后再扣。这两个字段对应即将发布的 `audit.false_mark_penalty` / `audit.max_marks`，v0.3.8 发布前先用默认值。Demo 无证据卡：`grants` 字段忽略，只发提示、不算道具。简单档只有 2 处，本来就拿不到完整 E1 提示。纯打工远达不到 100。
+结算：满额 = 底薪 + 每处奖励 × 错误行总数，再乘疲惫工资倍率，得到 `fullCents`（分）。`score = max(0, 正确勾选数 − falseMarkPenalty × 误标数)`。实发向下取整到整金，只在最后取整一次：`Math.floor(fullCents * score / errorRows / 100) * 100` 分。默认 `falseMarkPenalty=1`、勾选上限 `maxMarks=错误行数+1`，超出上限的勾选必须在 UI 禁止，不得事后再扣。这两个字段对应即将发布的 `audit.false_mark_penalty` / `audit.max_marks`，v0.3.8 发布前先用默认值。Demo 无证据卡：`grants` 字段忽略，只发提示、不算道具。简单档只有 2 处，本来就拿不到完整 E1 提示。纯打工远达不到 100。标准档 D1 满额 7 金、3 个错行时：全对 7 金，对 2 且误标 1 为 2 金，对 2 无误标为 4 金，不标为 0 金。
 
 ### 4.5 `items.json` — 道具「这一眼」
 
@@ -1870,7 +1876,7 @@ Vite + React + TS；读入 `game.json`；标题 / D1 交印回执（不占 AP，
 
 ### 第 2 步：查错账 + 食宿疲惫（约 0.5 天）
 
-`WorkGame` 用 `errorDefs` 出题（D1 三处同构错账，D2/D3 同类小洗售）。勾选上限为错误行数 + 1，超出由 UI 禁止。实发 = `floor(满额 × max(0, 正确勾选 − 误标) ÷ 错误行数)`，默认 `falseMarkPenalty=1`（v0.3.8 发布前先用默认值）。找对 2 / 3 处给 `d1Hints`，不发证据道具。廊下过夜与疲惫 I/II 生效（工资倍率乘在满额上，不改 21 点胜率）。验收：标准档 D1 满额 7 金；全对无误标实发 7 金；有误标按公式减少，可为 0。
+`WorkGame` 用 `errorDefs` 出题（D1 三处同构错账，D2/D3 同类小洗售）。勾选上限为错误行数 + 1，超出由 UI 禁止。实发向下取整到整金：`floor(fullCents × max(0, 正确勾选 − falseMarkPenalty × 误标) / 错误行数 / 100) × 100` 分，默认 `falseMarkPenalty=1`（v0.3.8 发布前先用默认值）。找对 2 / 3 处给 `d1Hints`，不发证据道具。廊下过夜与疲惫 I/II 生效（工资倍率先乘进满额，实发最后只取整一次，不改 21 点胜率）。验收：标准档 D1 满额 7 金、3 个错行；全对 7 金；对 2 错 1 为 2 金；对 2 无误标为 4 金；不标为 0。
 
 ### 第 3 步：21 点独立判定 + 「这一眼」（约 1 天）
 
@@ -1931,7 +1937,7 @@ Pixi K 线；金港公估、北矶航业单跳封顶；澜羽隐藏名 + 已定 
 | 发现澜羽后正确率（**simOnly**） | 各技能档统一 0.90（`stock.clue_correct_rate_if_found`）。Demo 由玩家看 K 线自选 |
 | 炒股判断正确率（未发现，正常发挥，**simOnly**） | 简单 0.78、标准 0.70、困难 0.68。Demo 不掷骰 |
 | 查错账处数 | 简单 `[2,2,2]`，标准 `[3,2,2]`，困难 `[3,3,3]` |
-| 查错账结算 | 实发 = floor(满额 × max(0, 正确勾选 − 误标) ÷ 错误行数)；默认 false_mark_penalty=1、max_marks=错误行数+1（待 params v0.3.8） |
+| 查错账结算 | 实发向下取整到整金：floor(fullCents × score / 错误行数 / 100) × 100 分；score = max(0, 正确勾选 − penalty × 误标)。默认 penalty=1、max_marks=错误行数+1（待 params v0.3.8） |
 | 股票初价 | 金港公估 12，北矶航业 8，澜羽托运 10 |
 | 提问点（仅正式版） | D1/D2/D3 为 3/4/5，不结转（`question_points.budget_by_day`） |
 | 验货耗点（仅正式版） | 全章第一次 0，之后本人 1、委托 2（`inspection`） |

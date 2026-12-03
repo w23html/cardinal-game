@@ -31,7 +31,7 @@ export function createWorkGame(work: WorkFile, fatigue: FatigueConfig): MiniGame
           : config.fatigueTier === 1
             ? ` 疲惫 I，工资 ×${fatigue.tier1.wageMul}。`
             : ` 疲惫 II，工资 ×${fatigue.tier2.wageMul}。`;
-      lede.textContent = `标出记错的行，最多勾 ${markCap} 处。实发按正确勾选减去误标，再除以错处数。底薪 ${diff.base} 金，错处 ${spots}。${wageNote}`;
+      lede.textContent = `标出记错的行，最多勾 ${markCap} 处。实发按正确勾选减去误标，除以错处数后向下取整到整金。底薪 ${diff.base} 金，错处 ${spots}。${wageNote}`;
       const table = document.createElement("table");
       table.className = "work-table";
       const body = document.createElement("tbody");

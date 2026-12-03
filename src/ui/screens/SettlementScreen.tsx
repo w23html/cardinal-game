@@ -61,7 +61,7 @@ function ResultBlurb({
   if (resultGame === "work" && "found" in detail) {
     return (
       <p>
-        错处 {detail.spots}，找对 {detail.found}，误标 {detail.falsePositives}。入账 {formatGold(delta)} 金。
+        错处 {detail.spots}，找对 {detail.found}，误标 {detail.falsePositives}。实发 {formatGold(delta)} 金。
         {detail.hints.length > 0 && (
           <>
             {" "}
