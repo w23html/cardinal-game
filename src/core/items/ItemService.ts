@@ -25,6 +25,15 @@ export function armDealerTell(state: GameState): boolean {
   return true;
 }
 
+/** Undo an arm that was never charged (0-hand leave). A completed charge is not restored. */
+export function releaseDealerTell(state: GameState, uses: number): boolean {
+  const item = tellItem(state);
+  if (item.pendingChargeCents <= 0) return false;
+  item.usesLeft = uses;
+  item.pendingChargeCents = 0;
+  return true;
+}
+
 /** Use-then-charge. Deducts the pending price, floored at 0. Fatigue does not scale it. */
 export function chargeDealerTell(state: GameState): number {
   const item = tellItem(state);

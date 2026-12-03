@@ -36,8 +36,8 @@ function scripted(deltaCents: number): (id: ActionType) => MiniGame {
         deltaCents,
         detail: id === "work" ? workDetail() : id === "stock"
           ? { stockId: "goldport_appraisal", ticks: 0, startPositionCents: 0, endPositionCents: 0, usedClueStock: false, discoveredThisVisit: false }
-          : { handsPlayed: 0, handsWon: 0, handsLost: 0, naturalBlackjacks: 0, tellUsed: false, winRate: 0, firstLossRefunded: false, refundTotalCents: 0, handLogs: [] },
-        flags: { earlyAbort: true },
+          : { handsPlayed: 1, handsWon: 0, handsLost: 1, naturalBlackjacks: 0, tellUsed: false, winRate: 0, firstLossRefunded: false, refundTotalCents: 0, handLogs: [] },
+        flags: { earlyAbort: false },
       };
       onResult(result);
       return { stop() {} };

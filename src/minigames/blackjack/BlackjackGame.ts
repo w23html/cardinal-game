@@ -3,7 +3,6 @@ import { formatGold } from "../../core/economy/money";
 import { mulberry32 } from "../../core/rng";
 import type { BlackjackFile } from "../../data/schemas";
 import { mountBlackjackTable, type BlackjackTable } from "../../pixi/blackjackView";
-import { clampBetCents } from "./dealControl";
 import { BlackjackSession } from "./session";
 
 export function createBlackjackGame(file: BlackjackFile): MiniGame {
@@ -13,7 +12,10 @@ export function createBlackjackGame(file: BlackjackFile): MiniGame {
       const seedText = host.dataset?.seed ?? "";
       const drawText = host.dataset?.draw ?? "0";
       const seed = (Number(seedText) || 1) ^ ((Number(drawText) || 0) * 997);
-      const session = new BlackjackSession(config, mulberry32(seed || 1), file.payout.naturalAmongWins);
+      const session = new BlackjackSession(config, mulberry32(seed || 1), file.payout.naturalAmongWins, {
+        pushRedealLimit: file.pushRedealLimit,
+        clip: file.clip,
+      });
       let stopped = false;
       let delivered = false;
       let table: BlackjackTable | null = null;
@@ -103,10 +105,12 @@ export function createBlackjackGame(file: BlackjackFile): MiniGame {
         setBetGold(Math.min(snap.sessionGoldCents, snap.capCents));
       };
       deal.onclick = () => {
-        const snap = session.snapshot();
-        const requested = Math.round(Number(betInput.value) * 100);
-        const bet = clampBetCents(requested, snap.sessionGoldCents, snap.minBetCents, snap.capCents);
-        session.placeBet(bet);
+        const raw = Number(betInput.value);
+        if (!Number.isFinite(raw)) {
+          message.textContent = "请输入有效的整数注码。";
+          return;
+        }
+        session.placeBet(Math.round(raw * 100));
         redraw();
       };
       hit.onclick = () => {

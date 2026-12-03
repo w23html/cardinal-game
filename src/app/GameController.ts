@@ -14,12 +14,13 @@ import type {
   StockStartExtra,
   WorkResultDetail,
 } from "../core/types";
-import { computeBlackjackWinRate, resolveGuidedBetFraction } from "../core/types";
+import { resolveGuidedBetFraction } from "../core/types";
+import { clipToRange } from "../minigames/blackjack/dealControl";
 import { SimpleEventBus } from "../core/events/EventBus";
 import { applyCents } from "../core/economy/EconomyService";
 import { applyLodging } from "../core/economy/EconomyService";
 import { judgeAfterD3 } from "../core/ending/EndingService";
-import { armDealerTell, chargeDealerTell, grantDealerTell } from "../core/items/ItemService";
+import { armDealerTell, chargeDealerTell, grantDealerTell, releaseDealerTell } from "../core/items/ItemService";
 import { casinoOpen, consumeActionPoint, openNextMorning } from "../core/schedule/ScheduleService";
 import { createGameState, tellItem } from "../core/state/GameStore";
 import { browserStore, clearSave, memoryStore, readSave, writeSave, type KeyValueStore } from "../core/state/save";
@@ -303,12 +304,7 @@ export class GameController implements GameCommands {
         bj.tableRules.newbieProtection.enabled && bj.tableRules.newbieProtection.days.includes(day),
       tellWinRateBonus: bonus,
       tellRefundFirstLoss: tellActive ? effect.refundFirstLoss : false,
-      winRate: computeBlackjackWinRate({
-        skillBase: bj.skillBaseWinRate[this.skillBand],
-        difficultyDelta: bj.difficulty[difficulty].winRateDelta,
-        tellActive,
-        tellWinRateBonus: bonus,
-      }),
+      winRate: this.liveWinRate(difficulty, tellActive),
     };
   }
 
@@ -319,16 +315,29 @@ export class GameController implements GameCommands {
     extra.tellActive = true;
     extra.tellWinRateBonus = bj.dealerTellEffect.winRateBonus;
     extra.tellRefundFirstLoss = bj.dealerTellEffect.refundFirstLoss;
-    extra.winRate = computeBlackjackWinRate({
-      skillBase: bj.skillBaseWinRate[this.skillBand],
-      difficultyDelta: bj.difficulty[this.activeConfig.difficulty].winRateDelta,
-      tellActive: true,
-      tellWinRateBonus: bj.dealerTellEffect.winRateBonus,
-    });
+    extra.winRate = this.liveWinRate(this.activeConfig.difficulty, true);
+  }
+
+  /** Live clip comes from blackjack.json, not the hardcoded helper on the architect types. */
+  private liveWinRate(difficulty: Difficulty, tellActive: boolean): number {
+    const bj = this.configs.blackjack;
+    const bonus = tellActive ? bj.dealerTellEffect.winRateBonus : 0;
+    const raw = bj.skillBaseWinRate[this.skillBand] + bj.difficulty[difficulty].winRateDelta + bonus;
+    return clipToRange(raw, bj.clip);
   }
 
   private applyResult(result: MiniGameResult): void {
     const state = this.state;
+    if (this.isUncountedCasinoVisit(result)) {
+      releaseDealerTell(state, this.tellUses());
+      this.tellArmed = false;
+      state.lastResult = result;
+      this.pendingAction = null;
+      this.activeConfig = null;
+      this.bus.emit("minigame:finished", { result });
+      this.setPhase("schedule");
+      return;
+    }
     const mark = state.economy.ledger.length;
     state.lastResult = result;
     this.bus.emit("minigame:finished", { result });
@@ -424,6 +433,16 @@ export class GameController implements GameCommands {
     this.emitLedgerSince(mark);
     this.setPhase("day_settle");
     this.persist();
+  }
+
+  /**
+   * A visit with no dealt hand does not spend the entry or the action point
+   * while `zeroHandVisitCountsAsEntry` is false (pending architect confirmation).
+   */
+  private isUncountedCasinoVisit(result: MiniGameResult): boolean {
+    if (result.gameId !== "blackjack" || this.configs.blackjack.zeroHandVisitCountsAsEntry) return false;
+    const detail = result.detail as BlackjackResultDetail;
+    return detail.handsPlayed === 0;
   }
 
   private emitLedgerSince(mark: number): void {

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { MiniGameStartConfig, StockStartExtra } from "../../core/types";
 import { mulberry32 } from "../../core/rng";
 import type { StocksFile } from "../../data/schemas";
-import { evaluateClueDiscovery } from "./discovery";
+import { clueBoardSubtitle, evaluateClueDiscovery, isAtOrAfterEarliest } from "./discovery";
 import { featherEdge, lanyuLogoSvg } from "./logo";
 import {
   buildTicks,
@@ -93,6 +93,14 @@ describe("clue stock discovery", () => {
     expect(heard.via).toBe(3);
     expect(file.discovery.automatic).toBe(false);
     expect(file.discovery.anyOneOf.map((row) => row.id)).toEqual([1, 2, 3]);
+    expect(isAtOrAfterEarliest(2, "day", file.discovery)).toBe(true);
+    expect(isAtOrAfterEarliest(1, "night", file.discovery)).toBe(false);
+    const later = { ...file.discovery, earliest: "D3_day", earliestSlot: "d3_day" };
+    expect(isAtOrAfterEarliest(2, "night", later)).toBe(false);
+    expect(isAtOrAfterEarliest(3, "day", later)).toBe(true);
+    expect(evaluateClueDiscovery({ ...d1Look(), day: 2, slot: "night" }, later).discovered).toBe(false);
+    expect(clueBoardSubtitle(false, file.clueStock.business)).toBe("无名黄铜牌");
+    expect(clueBoardSubtitle(true, file.clueStock.business)).toBe(file.clueStock.business);
   });
 
   it("uses 0.90 accuracy at every skill once the clue stock is found", () => {
@@ -104,6 +112,17 @@ describe("clue stock discovery", () => {
     expect(stockAccuracy(file, "normal", "easy", false, false)).toBe(0.78);
   });
 });
+
+function d1Look() {
+  return {
+    day: 1 as const,
+    slot: "day" as const,
+    action: "examine" as const,
+    hasE1OrE1aSealMatch: false,
+    heardClerkOrAiviLine: false,
+    alreadyFound: false,
+  };
+}
 
 describe("prices and logo", () => {
   it("keeps ordinary jumps inside the current tick and switches 澜羽 to 25% after discovery", () => {

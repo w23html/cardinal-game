@@ -11,6 +11,9 @@
   "generatePush": false,
   "ignorePush": true,
   "accidentalPush": "refund_and_redeal_same_outcome",
+  "pushRedealLimit": 8,
+  "zeroHandVisitCountsAsEntry": false,
+  "zeroHandVisitNote": "0 把离场是否占赌场入口与行动点：待架构确认。当前按不占实现（false）。改为 true 则 0 把也消耗入口、行动点和已启用的「这一眼」。",
   "skillBaseWinRate": { "novice": 0.68, "normal": 0.8, "expert": 0.88 },
   "difficulty": {
     "easy": { "winRateDelta": 0.05, "capMul": 0.7 },

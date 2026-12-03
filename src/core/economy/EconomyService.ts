@@ -8,8 +8,11 @@ export function applyCents(
   slot: LedgerEntry["slot"] = state.slot,
   meta?: Record<string, unknown>,
 ): LedgerEntry {
+  if (!Number.isFinite(requestedCents)) requestedCents = 0;
+  if (!Number.isFinite(state.economy.goldCents)) state.economy.goldCents = 0;
   const before = state.economy.goldCents;
   let next = before + requestedCents;
+  if (!Number.isFinite(next)) next = before;
   if (next < 0) next = 0;
   const actual = next - before;
   state.economy.goldCents = next;

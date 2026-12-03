@@ -13,7 +13,16 @@ import {
   rollHand,
   settleMoney,
   type PlayingCard,
+  type Shoe,
 } from "./dealControl";
+
+export type ShoeDeal = (rolled: "win" | "lose", natural: boolean, rng: () => number) => Shoe;
+
+export interface SessionOptions {
+  pushRedealLimit?: number;
+  clip?: readonly [number, number];
+  deal?: ShoeDeal;
+}
 
 export interface TableSnapshot {
   phase: "bet" | "play" | "reveal" | "over";
@@ -51,6 +60,9 @@ export class BlackjackSession {
   private readonly extra: BlackjackStartExtra;
   private readonly naturalRate: number;
   private readonly startGold: number;
+  private readonly pushRedealLimit: number;
+  private readonly clip: readonly [number, number];
+  private readonly deal: ShoeDeal;
   private sessionGold: number;
   private handsDone = 0;
   private firstLossUsed = false;
@@ -67,9 +79,13 @@ export class BlackjackSession {
     private readonly config: MiniGameStartConfig,
     private readonly rng: () => number,
     naturalAmongWins: number,
+    options: SessionOptions = {},
   ) {
     this.extra = config.extra as BlackjackStartExtra;
     this.naturalRate = naturalAmongWins;
+    this.pushRedealLimit = options.pushRedealLimit ?? 8;
+    this.clip = options.clip ?? [0.05, 0.97];
+    this.deal = options.deal ?? buildShoe;
     this.startGold = config.goldCents;
     this.sessionGold = config.goldCents;
     if (!this.canDeal()) {
@@ -130,14 +146,22 @@ export class BlackjackSession {
 
   placeBet(requestedCents: number): void {
     if (this.phase !== "bet") return;
-    const bet = clampBetCents(requestedCents, this.sessionGold, this.extra.minBetCents, this.extra.betCapCents);
-    if (bet <= 0) {
-      this.phase = "over";
-      this.message = "余额不足最小注，这一场结束。";
-      this.finished = this.buildResult(this.handsDone === 0);
+    if (!Number.isFinite(requestedCents)) {
+      this.message = "请输入有效注码。";
       return;
     }
-    const rolled = rollHand(this.extra.winRate, this.rng);
+    const bet = clampBetCents(requestedCents, this.sessionGold, this.extra.minBetCents, this.extra.betCapCents);
+    if (bet <= 0) {
+      if (this.sessionGold < this.extra.minBetCents) {
+        this.phase = "over";
+        this.message = "余额不足最小注，这一场结束。";
+        this.finished = this.buildResult(this.handsDone === 0);
+        return;
+      }
+      this.message = "注码要在最小注和上限之间。";
+      return;
+    }
+    const rolled = rollHand(this.extra.winRate, this.rng, this.clip);
     const naturalIntent = rolled === "win" && this.rng() < this.naturalRate;
     this.pushStreak = 0;
     this.open = this.freshHand(rolled, naturalIntent, bet);
@@ -152,7 +176,7 @@ export class BlackjackSession {
     if (suggestion !== "hit") this.open.followed = false;
     this.open.player.push(this.draw());
     const value = handValue(this.open.player);
-    if (value.bust || value.total >= 21) this.finishOpen();
+    if (value.bust || value.total >= 21) this.finishOpen(true);
     else this.message = adviceHit(this.open.player, this.open.dealerUp) ? "推荐要牌。" : "推荐停牌。";
   }
 
@@ -160,7 +184,7 @@ export class BlackjackSession {
     if (this.phase !== "play" || !this.open) return;
     const suggestion = adviceHit(this.open.player, this.open.dealerUp) ? "hit" : "stand";
     if (suggestion !== "stand") this.open.followed = false;
-    this.finishOpen();
+    this.finishOpen(true);
   }
 
   /** One advised action. Tests drive a whole hand by calling this until the phase leaves "play". */
@@ -186,6 +210,12 @@ export class BlackjackSession {
 
   cashOut(): MiniGameResult {
     if (this.finished) return this.finished;
+    if (this.phase === "play" && this.open) {
+      const suggestion = adviceHit(this.open.player, this.open.dealerUp) ? "hit" : "stand";
+      if (suggestion !== "stand") this.open.followed = false;
+      this.finishOpen(false);
+    }
+    if (this.finished) return this.finished;
     this.phase = "over";
     this.finished = this.buildResult(this.handsDone === 0);
     return this.finished;
@@ -204,7 +234,7 @@ export class BlackjackSession {
   }
 
   private freshHand(rolled: "win" | "lose", naturalIntent: boolean, betCents: number): OpenHand {
-    const shoe = buildShoe(rolled, naturalIntent, this.rng);
+    const shoe = this.deal(rolled, naturalIntent, this.rng);
     return {
       rolled,
       naturalIntent,
@@ -218,7 +248,7 @@ export class BlackjackSession {
     };
   }
 
-  private finishOpen(): void {
+  private finishOpen(redealPush: boolean): void {
     const hand = this.open;
     if (!hand) return;
     const playerValue = handValue(hand.player);
@@ -235,7 +265,7 @@ export class BlackjackSession {
     else if (playerValue.total < dealerValue.total) actual = "lose";
     else actual = "push";
 
-    if (actual === "push" && this.pushStreak < 5) {
+    if (actual === "push" && redealPush && this.pushStreak < this.pushRedealLimit) {
       this.pushStreak += 1;
       this.message = "点数打平。退回本金，不另掷输赢，按同一结果重新发牌。";
       this.open = this.freshHand(hand.rolled, hand.naturalIntent, hand.betCents);
@@ -294,7 +324,7 @@ export class BlackjackSession {
       outcome: won > lost ? "win" : lost > won ? "lose" : this.logs.length === 0 ? "complete" : "draw",
       deltaCents: this.sessionGold - this.startGold,
       detail,
-      flags: { tellConsumed: this.extra.tellActive, earlyAbort },
+      flags: { tellConsumed: this.extra.tellActive && this.logs.length > 0, earlyAbort },
     };
   }
 }

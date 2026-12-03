@@ -1,4 +1,4 @@
-import { rollIndependentHand } from "../../core/types";
+import { mulberry32 } from "../../core/rng";
 
 export type Rank = "A" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "J" | "Q" | "K";
 export type Suit = "spade" | "heart" | "diamond" | "club";
@@ -118,63 +118,161 @@ export function playShoe(shoe: Shoe, policy: Policy): PlayedHand {
   };
 }
 
-interface ShoeSpec {
-  player: [Rank, Rank];
-  up: Rank;
-  hole: Rank;
-  rest: Rank[];
-}
+const RANKS: Rank[] = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 
-/** Advice path wins. Ranks of 10 may be painted as J/Q/K without changing the total. */
-const WIN_SPECS: ShoeSpec[] = [
-  { player: ["10", "9"], up: "10", hole: "7", rest: ["10", "2", "2", "2", "2"] },
-  { player: ["10", "8"], up: "6", hole: "10", rest: ["8", "2", "2", "2", "2"] },
-  { player: ["10", "5"], up: "6", hole: "10", rest: ["9", "2", "2", "2", "2"] },
-  { player: ["9", "8"], up: "9", hole: "7", rest: ["6", "2", "2", "2", "2"] },
+/**
+ * Opening layouts shared by wins and losses. The rolled outcome is completed
+ * with the hole card and the draw pile, which the player cannot see yet.
+ */
+const VISIBLES: Array<{ p1: Rank; p2: Rank; up: Rank }> = [
+  { p1: "10", p2: "7", up: "10" },
+  { p1: "10", p2: "7", up: "6" },
+  { p1: "9", p2: "8", up: "9" },
+  { p1: "10", p2: "9", up: "10" },
+  { p1: "10", p2: "8", up: "5" },
+  { p1: "10", p2: "8", up: "10" },
+  { p1: "10", p2: "5", up: "6" },
+  { p1: "9", p2: "6", up: "4" },
+  { p1: "10", p2: "2", up: "5" },
+  { p1: "9", p2: "5", up: "9" },
+  { p1: "10", p2: "6", up: "10" },
+  { p1: "10", p2: "4", up: "7" },
+  { p1: "8", p2: "6", up: "8" },
+  { p1: "5", p2: "6", up: "10" },
+  { p1: "9", p2: "2", up: "6" },
+  { p1: "4", p2: "3", up: "9" },
 ];
 
-/** Advice path loses. Deviation may overturn some of these; the pile is not rewritten. */
-const LOSE_SPECS: ShoeSpec[] = [
-  { player: ["10", "7"], up: "10", hole: "8", rest: ["4", "2", "2", "2", "2"] },
-  { player: ["10", "6"], up: "10", hole: "7", rest: ["8", "2", "2", "2", "2"] },
-  { player: ["9", "5"], up: "9", hole: "7", rest: ["10", "2", "2", "2", "2"] },
-  { player: ["10", "9"], up: "10", hole: "10", rest: ["10", "2", "2", "2", "2"] },
-];
-
-const NATURAL_SPEC: ShoeSpec = {
-  player: ["A", "10"],
-  up: "9",
-  hole: "8",
-  rest: ["10", "2", "2", "2", "2"],
-};
-
-function paintRank(rank: Rank, rng: () => number): Rank {
-  if (rank !== "10") return rank;
-  return TEN_RANKS[Math.floor(rng() * TEN_RANKS.length)] ?? "10";
+function pick<T>(items: readonly T[], rng: () => number): T {
+  const index = Math.floor(rng() * items.length);
+  return items[index] ?? items[0];
 }
 
-function paintCard(rank: Rank, rng: () => number): PlayingCard {
+function randomCard(rng: () => number): PlayingCard {
+  return { rank: pick(RANKS, rng), suit: pick(SUITS, rng) };
+}
+
+/** A shoe with no outcome filter. Advice on these can push. */
+export function unfilteredShoe(rng: () => number): Shoe {
   return {
-    rank: paintRank(rank, rng),
-    suit: SUITS[Math.floor(rng() * SUITS.length)] ?? "spade",
+    player: [randomCard(rng), randomCard(rng)],
+    dealerUp: randomCard(rng),
+    dealerHole: randomCard(rng),
+    rest: Array.from({ length: 8 }, () => randomCard(rng)),
   };
 }
 
-function fromSpec(spec: ShoeSpec, rng: () => number): Shoe {
+function shoeWithVisible(
+  visible: { p1: Rank; p2: Rank; up: Rank },
+  hole: Rank,
+  rest: Rank[],
+  rng: () => number,
+): Shoe {
+  const paint = (rank: Rank): PlayingCard => ({
+    rank: rank === "10" ? pick(TEN_RANKS, rng) : rank,
+    suit: pick(SUITS, rng),
+  });
   return {
-    player: [paintCard(spec.player[0], rng), paintCard(spec.player[1], rng)],
-    dealerUp: paintCard(spec.up, rng),
-    dealerHole: paintCard(spec.hole, rng),
-    rest: spec.rest.map((rank) => paintCard(rank, rng)),
+    player: [paint(visible.p1), paint(visible.p2)],
+    dealerUp: paint(visible.up),
+    dealerHole: paint(hole),
+    rest: rest.map(paint),
   };
 }
 
-/** Build a legal-looking shoe whose basic-strategy line equals `rolled`. */
+function randomCompletion(visible: { p1: Rank; p2: Rank; up: Rank }, rng: () => number): Shoe {
+  const rest = Array.from({ length: 8 }, () => pick(RANKS, rng));
+  return shoeWithVisible(visible, pick(RANKS, rng), rest, rng);
+}
+
+const canon = new Map<string, { win: Shoe; lose: Shoe }>();
+
+function visibleKey(visible: { p1: Rank; p2: Rank; up: Rank }): string {
+  return `${visible.p1}|${visible.p2}|${visible.up}`;
+}
+
+function findCompletion(visible: { p1: Rank; p2: Rank; up: Rank }, rolled: "win" | "lose", rng: () => number): Shoe {
+  for (let i = 0; i < 400; i++) {
+    const shoe = randomCompletion(visible, rng);
+    const played = playShoe(shoe, advicePolicy);
+    if (played.actual === rolled && !played.isNatural) return shoe;
+  }
+  throw new Error(`no ${rolled} completion for ${visibleKey(visible)}`);
+}
+
+function ensureCanon(): void {
+  if (canon.size > 0) return;
+  const rng = mulberry32(20261203);
+  for (const visible of VISIBLES) {
+    canon.set(visibleKey(visible), {
+      win: findCompletion(visible, "win", rng),
+      lose: findCompletion(visible, "lose", rng),
+    });
+  }
+}
+
+function cloneShoe(shoe: Shoe): Shoe {
+  const copy = (card: PlayingCard): PlayingCard => ({ rank: card.rank, suit: card.suit });
+  return {
+    player: [copy(shoe.player[0]), copy(shoe.player[1])],
+    dealerUp: copy(shoe.dealerUp),
+    dealerHole: copy(shoe.dealerHole),
+    rest: shoe.rest.map(copy),
+  };
+}
+
+function naturalShoe(rng: () => number): Shoe {
+  const upRank = pick(["2", "3", "4", "5", "6", "7", "8", "9"] as Rank[], rng);
+  const upValue = rankValue(upRank);
+  const holeRank: Rank = upValue >= 7 ? "7" : "10";
+  return {
+    player: [
+      { rank: "A", suit: pick(SUITS, rng) },
+      { rank: pick(TEN_RANKS, rng), suit: pick(SUITS, rng) },
+    ],
+    dealerUp: { rank: upRank, suit: pick(SUITS, rng) },
+    dealerHole: { rank: holeRank, suit: pick(SUITS, rng) },
+    rest: Array.from({ length: 6 }, () => randomCard(rng)),
+  };
+}
+
+/**
+ * Legal shoe whose basic-strategy line equals `rolled`.
+ * The opening cards are chosen from a pool shared by wins and losses, so the
+ * visible situation does not identify the roll. Hidden cards are fixed here
+ * and are not rewritten if the player leaves the recommended line.
+ * Pushes are not dealt on the advice line (`generatePush` is false); an
+ * unfiltered shoe can still tie, and deviation can tie on a dealt shoe.
+ */
 export function buildShoe(rolled: "win" | "lose", natural: boolean, rng: () => number): Shoe {
-  if (natural) return fromSpec(NATURAL_SPEC, rng);
-  const list = rolled === "win" ? WIN_SPECS : LOSE_SPECS;
-  const spec = list[Math.floor(rng() * list.length)] ?? list[0];
-  return fromSpec(spec, rng);
+  if (natural) {
+    for (let i = 0; i < 20; i++) {
+      const shoe = naturalShoe(rng);
+      const played = playShoe(shoe, advicePolicy);
+      if (played.isNatural && played.actual === "win") return shoe;
+    }
+    return naturalShoe(() => 0.1);
+  }
+  ensureCanon();
+  const visible = pick(VISIBLES, rng);
+  for (let i = 0; i < 24; i++) {
+    const shoe = randomCompletion(visible, rng);
+    const played = playShoe(shoe, advicePolicy);
+    if (played.actual === rolled && !played.isNatural) return shoe;
+  }
+  const known = canon.get(visibleKey(visible));
+  if (!known) throw new Error(`missing canon ${visibleKey(visible)}`);
+  return cloneShoe(rolled === "win" ? known.win : known.lose);
+}
+
+/** Clip used by live blackjack. Reads `blackjack.json` `clip`, not the helper in types.ts. */
+export function clipToRange(p: number, clip: readonly [number, number]): number {
+  if (!Number.isFinite(p)) return clip[0];
+  return Math.max(clip[0], Math.min(clip[1], p));
+}
+
+export function rollWithClip(winRate: number, rng: () => number, clip: readonly [number, number]): "win" | "lose" {
+  return rng() < clipToRange(winRate, clip) ? "win" : "lose";
 }
 
 export function handNetCents(actual: "win" | "lose" | "push", betCents: number, isNatural: boolean): number {
@@ -210,17 +308,20 @@ export function settleMoney(opts: {
   return { netCents: net, refunded: false, refundCents: 0, firstLossUsed: opts.firstLossUsed };
 }
 
-/** Whole-gold stake inside [min, cap] and not above the balance. 3:2 then stays an integer. */
+/** Whole-gold stake inside [min, cap] and not above the balance. Non-finite input is rejected. */
 export function clampBetCents(requested: number, goldCents: number, minCents: number, capCents: number): number {
+  if (!Number.isFinite(requested) || !Number.isFinite(goldCents) || !Number.isFinite(minCents) || !Number.isFinite(capCents)) {
+    return 0;
+  }
   const upper = Math.min(goldCents, capCents);
   if (upper < minCents) return 0;
   let bet = Math.floor(requested / 100) * 100;
   if (bet < minCents) bet = minCents;
   if (bet > upper) bet = Math.floor(upper / 100) * 100;
-  if (bet < minCents || bet > upper) bet = minCents;
+  if (!Number.isFinite(bet) || bet < minCents || bet > upper) return 0;
   return bet;
 }
 
-export function rollHand(winRate: number, rng: () => number): "win" | "lose" {
-  return rollIndependentHand(winRate, rng);
+export function rollHand(winRate: number, rng: () => number, clip: readonly [number, number] = [0.05, 0.97]): "win" | "lose" {
+  return rollWithClip(winRate, rng, clip);
 }

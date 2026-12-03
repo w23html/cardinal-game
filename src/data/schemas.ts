@@ -77,6 +77,14 @@ export interface BlackjackFile {
   generatePush: false;
   ignorePush: true;
   accidentalPush: "refund_and_redeal_same_outcome";
+  /** Safety cap on accidental push redeals. Not an economy number from params. */
+  pushRedealLimit: number;
+  /**
+   * Whether leaving before any hand is dealt spends the day's casino entry and the action point.
+   * Pending architect confirmation. Shipped as false.
+   */
+  zeroHandVisitCountsAsEntry: boolean;
+  zeroHandVisitNote?: string;
   skillBaseWinRate: Record<SkillBand, number>;
   difficulty: Record<Difficulty, { winRateDelta: number; capMul: number }>;
   winRate: Record<SkillBand, Record<Difficulty, number>>;

@@ -2,6 +2,7 @@ import type { MiniGame } from "../../core/types";
 import { formatGold } from "../../core/economy/money";
 import { mulberry32 } from "../../core/rng";
 import type { StocksFile } from "../../data/schemas";
+import { clueBoardSubtitle } from "./discovery";
 import { lanyuLogoSvg, ordinaryLogoSvg } from "./logo";
 import { clueSigns, stockAccuracy } from "./priceEngine";
 import { StockSession } from "./session";
@@ -65,7 +66,7 @@ export function createStockGame(file: StocksFile): MiniGame {
           clueBtn.type = "button";
           clueBtn.className = "action";
           const signs = clueSigns(config.day, clue.scriptedReturns.values);
-          clueBtn.innerHTML = `<b>${clueName}</b><small>${clue.business}</small>`;
+          clueBtn.innerHTML = `<b>${clueName}</b><small>${clueBoardSubtitle(snap.found, clue.business)}</small>`;
           const badge = document.createElement("span");
           badge.innerHTML = lanyuLogoSvg(signs);
           badge.style.display = "block";

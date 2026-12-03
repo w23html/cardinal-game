@@ -1,5 +1,4 @@
 import type { DayIndex, TimeSlot } from "../../core/types";
-import type { StockDiscoveryFile } from "../../data/schemas";
 
 export type DiscoverAction = "examine" | "inspect" | "none";
 
@@ -22,8 +21,34 @@ export interface DiscoveryResult {
   message: string;
 }
 
-/** Earliest discovery is D2 daytime. Any one of the three configured conditions is enough. */
-export function evaluateClueDiscovery(input: DiscoveryInput, discovery: StockDiscoveryFile): DiscoveryResult {
+/** True once `earliestSlot` (or `earliest`) has been reached. */
+export function isAtOrAfterEarliest(
+  day: DayIndex,
+  slot: TimeSlot,
+  discovery: { earliest: string; earliestSlot: string },
+): boolean {
+  const fromSlot = /^d(\d+)_(day|night)$/i.exec(discovery.earliestSlot);
+  const fromLabel = /^D(\d+)_(day|night)$/i.exec(discovery.earliest);
+  const spec = fromSlot ?? fromLabel;
+  if (!spec) return false;
+  const minDay = Number(spec[1]);
+  const minSlot = spec[2].toLowerCase() as TimeSlot;
+  if (day > minDay) return true;
+  if (day < minDay) return false;
+  if (minSlot === "day") return true;
+  return slot === "night";
+}
+
+/** Hidden until the player has discovered 澜羽托运. */
+export function clueBoardSubtitle(found: boolean, business: string): string {
+  return found ? business : "无名黄铜牌";
+}
+
+/** Earliest discovery is read from config. Any one of the three conditions is enough. */
+export function evaluateClueDiscovery(
+  input: DiscoveryInput,
+  discovery: { earliest: string; earliestSlot: string; d1: string },
+): DiscoveryResult {
   if (input.alreadyFound) {
     return {
       discovered: true,
@@ -32,7 +57,7 @@ export function evaluateClueDiscovery(input: DiscoveryInput, discovery: StockDis
       message: "澜羽托运已经对上了。",
     };
   }
-  const earliestOk = input.day >= 2;
+  const earliestOk = isAtOrAfterEarliest(input.day, input.slot, discovery);
   if (!earliestOk) {
     const looked = input.action === "examine" || input.action === "inspect";
     return {
