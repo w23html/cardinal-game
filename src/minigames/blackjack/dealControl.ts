@@ -1,5 +1,3 @@
-import { mulberry32 } from "../../core/rng";
-
 export type Rank = "A" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "10" | "J" | "Q" | "K";
 export type Suit = "spade" | "heart" | "diamond" | "club";
 
@@ -120,29 +118,6 @@ export function playShoe(shoe: Shoe, policy: Policy): PlayedHand {
 
 const RANKS: Rank[] = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 
-/**
- * Opening layouts shared by wins and losses. The rolled outcome is completed
- * with the hole card and the draw pile, which the player cannot see yet.
- */
-const VISIBLES: Array<{ p1: Rank; p2: Rank; up: Rank }> = [
-  { p1: "10", p2: "7", up: "10" },
-  { p1: "10", p2: "7", up: "6" },
-  { p1: "9", p2: "8", up: "9" },
-  { p1: "10", p2: "9", up: "10" },
-  { p1: "10", p2: "8", up: "5" },
-  { p1: "10", p2: "8", up: "10" },
-  { p1: "10", p2: "5", up: "6" },
-  { p1: "9", p2: "6", up: "4" },
-  { p1: "10", p2: "2", up: "5" },
-  { p1: "9", p2: "5", up: "9" },
-  { p1: "10", p2: "6", up: "10" },
-  { p1: "10", p2: "4", up: "7" },
-  { p1: "8", p2: "6", up: "8" },
-  { p1: "5", p2: "6", up: "10" },
-  { p1: "9", p2: "2", up: "6" },
-  { p1: "4", p2: "3", up: "9" },
-];
-
 function pick<T>(items: readonly T[], rng: () => number): T {
   const index = Math.floor(rng() * items.length);
   return items[index] ?? items[0];
@@ -162,107 +137,183 @@ export function unfilteredShoe(rng: () => number): Shoe {
   };
 }
 
-function shoeWithVisible(
-  visible: { p1: Rank; p2: Rank; up: Rank },
-  hole: Rank,
-  rest: Rank[],
-  rng: () => number,
-): Shoe {
-  const paint = (rank: Rank): PlayingCard => ({
-    rank: rank === "10" ? pick(TEN_RANKS, rng) : rank,
-    suit: pick(SUITS, rng),
-  });
+export type TableActual = "win" | "lose" | "push";
+
+function settled(player: PlayingCard[], dealerUp: PlayingCard, dealerHole: PlayingCard, pile: PlayingCard[]): TableActual {
+  const playerValue = handValue(player);
+  if (playerValue.bust) return "lose";
+  const dealer = [dealerUp, dealerHole];
+  const rest = [...pile];
+  while (handValue(dealer).total < 17) {
+    const next = rest.shift();
+    if (!next) break;
+    dealer.push(next);
+  }
+  const dealerValue = handValue(dealer);
+  if (dealerValue.bust) return "win";
+  if (playerValue.total > dealerValue.total) return "win";
+  if (playerValue.total < dealerValue.total) return "lose";
+  return "push";
+}
+
+/** Every hit/stand line from the opening cards. A bust is a loss. */
+export function enumerateBranches(shoe: Shoe): Set<TableActual> {
+  const found = new Set<TableActual>();
+  const walk = (player: PlayingCard[], pile: PlayingCard[]) => {
+    if (handValue(player).bust) {
+      found.add("lose");
+      return;
+    }
+    found.add(settled(player, shoe.dealerUp, shoe.dealerHole, pile));
+    if (pile.length === 0) return;
+    walk([...player, pile[0]], pile.slice(1));
+  };
+  walk([shoe.player[0], shoe.player[1]], [...shoe.rest]);
+  return found;
+}
+
+/** A losing shoe: advice loses, and no hit/stand line can win. Push is allowed. */
+export function isValidLoseShoe(shoe: Shoe): boolean {
+  if (playShoe(shoe, advicePolicy).actual !== "lose") return false;
+  return !enumerateBranches(shoe).has("win");
+}
+
+function tenCard(rng: () => number): PlayingCard {
+  return { rank: pick(TEN_RANKS, rng), suit: pick(SUITS, rng) };
+}
+
+function aceCard(rng: () => number): PlayingCard {
+  return { rank: "A", suit: pick(SUITS, rng) };
+}
+
+/**
+ * Procedural lose shoe. The dealer has a natural 21, so no player line can
+ * beat the table. The advice line is a loss, not a push.
+ */
+function proceduralLose(rng: () => number): Shoe {
+  const dealerTenUp = rng() < 0.5;
+  const dealerUp = dealerTenUp ? tenCard(rng) : aceCard(rng);
+  const dealerHole = dealerTenUp ? aceCard(rng) : tenCard(rng);
+  if (rng() < 0.55) {
+    const pairs: Array<[Rank, Rank]> = [
+      ["10", "7"],
+      ["9", "8"],
+      ["10", "8"],
+      ["9", "9"],
+      ["10", "9"],
+      ["J", "9"],
+      ["10", "10"],
+      ["Q", "K"],
+    ];
+    const [a, b] = pick(pairs, rng);
+    return {
+      player: [
+        { rank: a, suit: pick(SUITS, rng) },
+        { rank: b, suit: pick(SUITS, rng) },
+      ],
+      dealerUp,
+      dealerHole,
+      rest: Array.from({ length: 6 }, () => randomCard(rng)),
+    };
+  }
+  const low = pick(["2", "3", "4", "5", "6"] as Rank[], rng);
   return {
-    player: [paint(visible.p1), paint(visible.p2)],
-    dealerUp: paint(visible.up),
-    dealerHole: paint(hole),
-    rest: rest.map(paint),
+    player: [
+      { rank: pick(TEN_RANKS, rng), suit: pick(SUITS, rng) },
+      { rank: low, suit: pick(SUITS, rng) },
+    ],
+    dealerUp: tenCard(rng),
+    dealerHole: aceCard(rng),
+    rest: [tenCard(rng), ...Array.from({ length: 5 }, () => randomCard(rng))],
   };
 }
 
-function randomCompletion(visible: { p1: Rank; p2: Rank; up: Rank }, rng: () => number): Shoe {
-  const rest = Array.from({ length: 8 }, () => pick(RANKS, rng));
-  return shoeWithVisible(visible, pick(RANKS, rng), rest, rng);
+function proceduralWin(rng: () => number): Shoe {
+  return unfilteredShoe(rng);
 }
 
-const canon = new Map<string, { win: Shoe; lose: Shoe }>();
-
-function visibleKey(visible: { p1: Rank; p2: Rank; up: Rank }): string {
-  return `${visible.p1}|${visible.p2}|${visible.up}`;
-}
-
-function findCompletion(visible: { p1: Rank; p2: Rank; up: Rank }, rolled: "win" | "lose", rng: () => number): Shoe {
-  for (let i = 0; i < 400; i++) {
-    const shoe = randomCompletion(visible, rng);
-    const played = playShoe(shoe, advicePolicy);
-    if (played.actual === rolled && !played.isNatural) return shoe;
-  }
-  throw new Error(`no ${rolled} completion for ${visibleKey(visible)}`);
-}
-
-function ensureCanon(): void {
-  if (canon.size > 0) return;
-  const rng = mulberry32(20261203);
-  for (const visible of VISIBLES) {
-    canon.set(visibleKey(visible), {
-      win: findCompletion(visible, "win", rng),
-      lose: findCompletion(visible, "lose", rng),
-    });
-  }
-}
-
-function cloneShoe(shoe: Shoe): Shoe {
-  const copy = (card: PlayingCard): PlayingCard => ({ rank: card.rank, suit: card.suit });
+function presetLose(rng: () => number): Shoe {
   return {
-    player: [copy(shoe.player[0]), copy(shoe.player[1])],
-    dealerUp: copy(shoe.dealerUp),
-    dealerHole: copy(shoe.dealerHole),
-    rest: shoe.rest.map(copy),
+    player: [
+      { rank: "10", suit: pick(SUITS, rng) },
+      { rank: "9", suit: pick(SUITS, rng) },
+    ],
+    dealerUp: { rank: "K", suit: pick(SUITS, rng) },
+    dealerHole: { rank: "A", suit: pick(SUITS, rng) },
+    rest: Array.from({ length: 6 }, () => tenCard(rng)),
   };
 }
 
-function naturalShoe(rng: () => number): Shoe {
-  const upRank = pick(["2", "3", "4", "5", "6", "7", "8", "9"] as Rank[], rng);
-  const upValue = rankValue(upRank);
-  const holeRank: Rank = upValue >= 7 ? "7" : "10";
+function presetWin(rng: () => number): Shoe {
+  return {
+    player: [
+      { rank: "10", suit: pick(SUITS, rng) },
+      { rank: "Q", suit: pick(SUITS, rng) },
+    ],
+    dealerUp: { rank: "10", suit: pick(SUITS, rng) },
+    dealerHole: { rank: "7", suit: pick(SUITS, rng) },
+    rest: Array.from({ length: 6 }, () => tenCard(rng)),
+  };
+}
+
+function presetNatural(rng: () => number): Shoe {
   return {
     player: [
       { rank: "A", suit: pick(SUITS, rng) },
-      { rank: pick(TEN_RANKS, rng), suit: pick(SUITS, rng) },
+      { rank: "K", suit: pick(SUITS, rng) },
     ],
-    dealerUp: { rank: upRank, suit: pick(SUITS, rng) },
-    dealerHole: { rank: holeRank, suit: pick(SUITS, rng) },
-    rest: Array.from({ length: 6 }, () => randomCard(rng)),
+    dealerUp: { rank: "9", suit: pick(SUITS, rng) },
+    dealerHole: { rank: "8", suit: pick(SUITS, rng) },
+    rest: Array.from({ length: 6 }, () => tenCard(rng)),
   };
 }
 
 /**
- * Legal shoe whose basic-strategy line equals `rolled`.
- * The opening cards are chosen from a pool shared by wins and losses, so the
- * visible situation does not identify the roll. Hidden cards are fixed here
- * and are not rewritten if the player leaves the recommended line.
- * Pushes are not dealt on the advice line (`generatePush` is false); an
- * unfiltered shoe can still tie, and deviation can tie on a dealt shoe.
+ * Shoe whose recommended line equals `rolled`, and is not a push.
+ * Lose shoes are rejected unless every hit/stand branch loses or pushes.
+ * After `maxRetries` the player-invisible preset is used.
  */
-export function buildShoe(rolled: "win" | "lose", natural: boolean, rng: () => number): Shoe {
-  if (natural) {
-    for (let i = 0; i < 20; i++) {
-      const shoe = naturalShoe(rng);
+export function buildShoe(
+  rolled: "win" | "lose",
+  natural: boolean,
+  rng: () => number,
+  maxRetries = 50,
+): Shoe {
+  const tries = Math.max(1, maxRetries);
+  if (rolled === "win" && natural) {
+    for (let i = 0; i < tries; i++) {
+      const shoe = presetNatural(rng);
       const played = playShoe(shoe, advicePolicy);
-      if (played.isNatural && played.actual === "win") return shoe;
+      if (played.isNatural && played.actual === "win") return shufflePresentation(shoe, rng);
     }
-    return naturalShoe(() => 0.1);
+    return shufflePresentation(presetNatural(rng), rng);
   }
-  ensureCanon();
-  const visible = pick(VISIBLES, rng);
-  for (let i = 0; i < 24; i++) {
-    const shoe = randomCompletion(visible, rng);
+  if (rolled === "lose") {
+    for (let i = 0; i < tries; i++) {
+      const shoe = proceduralLose(rng);
+      if (isValidLoseShoe(shoe)) return shufflePresentation(shoe, rng);
+    }
+    return shufflePresentation(presetLose(rng), rng);
+  }
+  for (let i = 0; i < tries; i++) {
+    const shoe = proceduralWin(rng);
     const played = playShoe(shoe, advicePolicy);
-    if (played.actual === rolled && !played.isNatural) return shoe;
+    if (played.actual === "win" && !played.isNatural) return shufflePresentation(shoe, rng);
   }
-  const known = canon.get(visibleKey(visible));
-  if (!known) throw new Error(`missing canon ${visibleKey(visible)}`);
-  return cloneShoe(rolled === "win" ? known.win : known.lose);
+  return shufflePresentation(presetWin(rng), rng);
+}
+
+/** Suits and the two player cards are shuffled. Rank order of the draw pile stays put. */
+function shufflePresentation(shoe: Shoe, rng: () => number): Shoe {
+  const paint = (card: PlayingCard): PlayingCard => ({ rank: card.rank, suit: pick(SUITS, rng) });
+  const player = rng() < 0.5 ? [shoe.player[0], shoe.player[1]] : [shoe.player[1], shoe.player[0]];
+  const shuffled: Shoe = {
+    player: [paint(player[0]), paint(player[1])],
+    dealerUp: paint(shoe.dealerUp),
+    dealerHole: paint(shoe.dealerHole),
+    rest: shoe.rest.map(paint),
+  };
+  return shuffled;
 }
 
 /** Clip used by live blackjack. Reads `blackjack.json` `clip`, not the helper in types.ts. */

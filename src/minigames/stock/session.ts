@@ -147,8 +147,8 @@ export class StockSession {
       deltaCents: this.position - this.startPosition,
       detail,
       flags: {
-        clueDiscovered: this.discoveredThisVisit,
-        earlyAbort: this.revealed === 0,
+        clueDiscovered: this.phase !== "board" && this.discoveredThisVisit,
+        earlyAbort: this.phase === "board",
       },
     };
     return this.finished;

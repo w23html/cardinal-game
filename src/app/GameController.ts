@@ -116,7 +116,7 @@ export class GameController implements GameCommands {
     }
   }
 
-  /** D1 drawer. Costs no AP and no gold. Not part of GameCommands; the screen has no other hook. */
+  /** D1 drawer. Costs no AP and no gold. */
   acknowledgeSealReceipt(): void {
     if (this.state.phase !== "seal_receipt") return;
     const beforeGold = this.state.economy.goldCents;
@@ -125,21 +125,29 @@ export class GameController implements GameCommands {
     if (this.state.economy.goldCents !== beforeGold || this.state.days[1].apRemaining !== beforeAp) {
       throw new Error("交印回执不得改金币或行动点");
     }
+    this.bus.emit("seal:acknowledged", { number: "三印·己巳·一七四" });
     this.bus.emit("day:started", { day: 1 });
     this.setPhase("schedule");
     this.persist();
   }
 
-  /** Leave the difficulty screen before a minigame starts. An armed tell is put back. */
+  /**
+   * Back out of difficulty, or out of a minigame that never started a hand,
+   * a position, or the ledger. No AP, no casino entry, no tell charge.
+   */
   cancelSelection(): void {
-    if (this.state.phase !== "difficulty") return;
-    const item = tellItem(this.state);
-    if (this.tellArmed && item.pendingChargeCents > 0 && item.usesLeft === 0) {
-      item.usesLeft = this.tellUses();
-      item.pendingChargeCents = 0;
-      this.tellArmed = false;
-    }
+    if (this.state.phase !== "difficulty" && this.state.phase !== "minigame") return;
+    const from = this.state.phase === "difficulty" ? "difficulty" : "minigame_unplayed";
+    this.abandonUnplayed(from);
+  }
+
+  private abandonUnplayed(from: "difficulty" | "minigame_unplayed"): void {
+    releaseDealerTell(this.state, this.tellUses());
+    this.tellArmed = false;
     this.pendingAction = null;
+    this.activeConfig = null;
+    this.running = false;
+    this.bus.emit("selection:cancelled", { from });
     this.setPhase("schedule");
   }
 
@@ -318,7 +326,10 @@ export class GameController implements GameCommands {
     extra.winRate = this.liveWinRate(this.activeConfig.difficulty, true);
   }
 
-  /** Live clip comes from blackjack.json, not the hardcoded helper on the architect types. */
+  /**
+   * Live p is skill + difficulty + tell, clipped from blackjack.json.
+   * Fatigue accuracy_pp is not included. fatigueAffectsWinRate is decided false.
+   */
   private liveWinRate(difficulty: Difficulty, tellActive: boolean): number {
     const bj = this.configs.blackjack;
     const bonus = tellActive ? bj.dealerTellEffect.winRateBonus : 0;
@@ -328,14 +339,10 @@ export class GameController implements GameCommands {
 
   private applyResult(result: MiniGameResult): void {
     const state = this.state;
-    if (this.isUncountedCasinoVisit(result)) {
-      releaseDealerTell(state, this.tellUses());
-      this.tellArmed = false;
+    if (this.isUnplayedExit(result)) {
       state.lastResult = result;
-      this.pendingAction = null;
-      this.activeConfig = null;
       this.bus.emit("minigame:finished", { result });
-      this.setPhase("schedule");
+      this.abandonUnplayed("minigame_unplayed");
       return;
     }
     const mark = state.economy.ledger.length;
@@ -435,14 +442,12 @@ export class GameController implements GameCommands {
     this.persist();
   }
 
-  /**
-   * A visit with no dealt hand does not spend the entry or the action point
-   * while `zeroHandVisitCountsAsEntry` is false (pending architect confirmation).
-   */
-  private isUncountedCasinoVisit(result: MiniGameResult): boolean {
-    if (result.gameId !== "blackjack" || this.configs.blackjack.zeroHandVisitCountsAsEntry) return false;
+  /** 0 hands, no stock position, or the ledger never started. Same as cancelSelection. */
+  private isUnplayedExit(result: MiniGameResult): boolean {
+    if (result.flags?.earlyAbort) return true;
+    if (result.gameId !== "blackjack") return false;
     const detail = result.detail as BlackjackResultDetail;
-    return detail.handsPlayed === 0;
+    return detail.handsPlayed < 1 || result.flags?.countedAsVisit === false;
   }
 
   private emitLedgerSince(mark: number): void {

@@ -12,6 +12,9 @@ import type {
 export interface FatigueTierConfig {
   afterUnpaidNights: number;
   accuracyDelta: number;
+  /** −10 / −20. Sim only. Absent appliesTo means stock and audit. */
+  accuracyPp?: -10 | -20;
+  appliesTo?: Array<"stock" | "audit">;
   wageMul: number;
   shopMul: number;
 }
@@ -76,15 +79,17 @@ export interface BlackjackFile {
   allowInsurance: false;
   generatePush: false;
   ignorePush: true;
-  accidentalPush: "refund_and_redeal_same_outcome";
-  /** Safety cap on accidental push redeals. Not an economy number from params. */
-  pushRedealLimit: number;
-  /**
-   * Whether leaving before any hand is dealt spends the day's casino entry and the action point.
-   * Pending architect confirmation. Shipped as false.
-   */
-  zeroHandVisitCountsAsEntry: boolean;
-  zeroHandVisitNote?: string;
+  accidentalPush: "refund_count_as_hand_no_redeal";
+  generatorMaxRetries: number;
+  loseHandValidation: "no_deviate_branch_can_win_push_allowed";
+  winHandValidation: "recommended_play_wins";
+  cardBookNotKeyedByUpcard: true;
+  /** 待策划确认。默认关闭，不把疲惫正确率写进 21 点 p。 */
+  fatigueAffectsWinRate: {
+    status: "decided";
+    enabled: false;
+    note: string;
+  };
   skillBaseWinRate: Record<SkillBand, number>;
   difficulty: Record<Difficulty, { winRateDelta: number; capMul: number }>;
   winRate: Record<SkillBand, Record<Difficulty, number>>;
@@ -185,6 +190,10 @@ export interface WorkFile {
   misMark: { payForThatSpot: false; deductBase: false };
   payout: string;
   fatigueWageMulApplies: boolean;
+  falseMarkPenalty?: number;
+  /** Numeric cap. Omit to use error rows + 1. */
+  maxMarks?: number;
+  accuracySimOnly?: boolean;
   difficulty: Record<Difficulty, WorkDifficulty>;
   errorDefs: {
     d1: Array<{ id: string; text: string; grants?: string }>;

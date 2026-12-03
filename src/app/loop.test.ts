@@ -22,7 +22,18 @@ function loadRaw() {
 }
 
 function workDetail(): WorkResultDetail {
-  return { spots: 0, found: 0, falsePositives: 0, baseCents: 0, perSpotCents: 0, hints: [] };
+  return {
+    spots: 0,
+    found: 0,
+    falsePositives: 0,
+    maxMarks: 1,
+    falseMarkPenalty: 1,
+    fullCents: 0,
+    paidCents: 0,
+    baseCents: 0,
+    perSpotCents: 0,
+    hints: [],
+  };
 }
 
 function scripted(deltaCents: number): (id: ActionType) => MiniGame {

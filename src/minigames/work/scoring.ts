@@ -1,4 +1,10 @@
-import type { DayIndex } from "../../core/types";
+import {
+  resolveWorkMaxMarks,
+  workPaidCents,
+  WORK_FALSE_MARK_PENALTY_DEFAULT,
+  type DayIndex,
+  type WorkResultDetail,
+} from "../../core/types";
 import { wageMultiplier } from "../../core/economy/EconomyService";
 import type { LedgerRow } from "./puzzle";
 
@@ -12,23 +18,22 @@ export interface WorkScoreInput {
   wageMulTier1: number;
   wageMulTier2: number;
   fatigueWageMulApplies: boolean;
-  /** Mis-marks never pay and never cut the base while these stay false. */
-  payForFalsePositive: boolean;
-  deductBaseOnFalsePositive: boolean;
+  falseMarkPenalty?: number;
+  /** When omitted, the cap is error rows + 1. */
+  maxMarks?: number;
   hintAt2: string;
   hintAt3: string;
 }
 
-export interface WorkScore {
-  spots: number;
-  found: number;
-  falsePositives: number;
-  baseCents: number;
-  perSpotCents: number;
-  hints: string[];
+export interface WorkScore extends WorkResultDetail {
   deltaCents: number;
 }
 
+/**
+ * 满额 = (底薪 + 每处 × 错误行数) × 疲惫工资倍率，记到分。
+ * 实发 = floor(满额 × max(0, 正确勾选 − penalty × 误标) ÷ 错误行数)。
+ * Accuracy tables are sim-only and are not rolled here.
+ */
 export function scoreWork(input: WorkScoreInput): WorkScore {
   const spots = input.rows.filter((row) => row.isError).length;
   let found = 0;
@@ -38,14 +43,20 @@ export function scoreWork(input: WorkScoreInput): WorkScore {
     if (row.isError) found += 1;
     else falsePositives += 1;
   }
-  let paidSpots = found;
-  if (input.payForFalsePositive) paidSpots += falsePositives;
-  let gold = input.baseGold + input.perSpotGold * paidSpots;
-  if (input.deductBaseOnFalsePositive && falsePositives > 0) gold -= input.baseGold;
-  if (gold < 0) gold = 0;
+  const penalty = input.falseMarkPenalty ?? WORK_FALSE_MARK_PENALTY_DEFAULT;
+  const maxMarks = resolveWorkMaxMarks(spots, input.maxMarks);
   const mul = input.fatigueWageMulApplies
     ? wageMultiplier(input.fatigueTier, input.wageMulTier1, input.wageMulTier2)
     : 1;
+  const fullGold = input.baseGold + input.perSpotGold * spots;
+  const fullCents = Math.round(fullGold * mul * 100);
+  const paidCents = workPaidCents({
+    fullCents,
+    correctMarks: found,
+    falseMarks: falsePositives,
+    errorRows: spots,
+    falseMarkPenalty: penalty,
+  });
   const hints: string[] = [];
   if (input.day === 1 && found >= 2) hints.push(input.hintAt2);
   if (input.day === 1 && found >= 3) hints.push(input.hintAt3);
@@ -53,14 +64,22 @@ export function scoreWork(input: WorkScoreInput): WorkScore {
     spots,
     found,
     falsePositives,
+    maxMarks,
+    falseMarkPenalty: penalty,
+    fullCents,
+    paidCents,
     baseCents: Math.round(input.baseGold * 100),
     perSpotCents: Math.round(input.perSpotGold * 100),
     hints,
-    deltaCents: Math.round(gold * mul * 100),
+    deltaCents: paidCents,
   };
 }
 
-/** Simulated finder. Fatigue accuracy is applied here; a human player's marks are not rewritten. */
+/** Sim-only accuracy adjustment. The playable ledger does not roll this. */
 export function adjustedWorkAccuracy(base: number, fatigueAccuracyDelta: number): number {
   return Math.min(0.99, Math.max(0, base + fatigueAccuracyDelta));
+}
+
+export function canMarkAnother(selectedCount: number, maxMarks: number): boolean {
+  return selectedCount < maxMarks;
 }

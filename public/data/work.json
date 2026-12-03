@@ -3,8 +3,14 @@
   "skillBaseAccuracy": { "novice": 0.55, "normal": 0.7, "expert": 0.85 },
   "demoGrantsEvidenceItems": false,
   "misMark": { "payForThatSpot": false, "deductBase": false },
-  "payout": "base + perSpot * 正确找出的错处数",
+  "payout": "floor(满额 * max(0, 正确勾选数 - falseMarkPenalty * 误标数) / 错误行总数)",
+  "fullPay": "base + perSpot * 错误行总数，再乘疲惫工资倍率",
+  "falseMarkPenalty": 1,
+  "maxMarksUi": "forbid_over_cap",
+  "auditFieldsPendingParams": "v0.3.8 将增加 audit.false_mark_penalty、audit.max_marks；发布前代码用默认值",
   "fatigueWageMulApplies": true,
+  "accuracySimOnly": true,
+  "accuracyNote": "skill / accuracyDelta / accuracy 表为 simOnly，只约束策划模拟器。Demo 由玩家自己标错账，代码不得用这些正确率掷骰。疲惫在 Demo 只改工资倍率与商店倍率，不改 21 点胜率。accuracy_pp 只用于 stock/audit 模拟。",
   "difficulty": {
     "easy": {
       "base": 5,

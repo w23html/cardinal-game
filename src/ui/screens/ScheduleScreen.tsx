@@ -1,5 +1,5 @@
 import type { GameController } from "../../app/GameController";
-import type { SkillBand } from "../../core/types";
+import { shouldShowDebugSkillBand, type SkillBand } from "../../core/types";
 import { casinoOpen } from "../../core/schedule/ScheduleService";
 import { tellItem } from "../../core/state/GameStore";
 
@@ -11,6 +11,10 @@ export function ScheduleScreen({ game }: { game: GameController }) {
   const tell = tellItem(state);
   const names = game.configs.evidenceDisplayNames;
   const open = casinoOpen(state);
+  const showDebug = shouldShowDebugSkillBand({
+    viteDev: import.meta.env.DEV,
+    urlSearch: typeof window === "undefined" ? "" : window.location.search,
+  });
   return (
     <section className="stage">
       <h2>{state.slot === "day" ? "白天" : "夜里"}可以做一件事</h2>
@@ -41,21 +45,23 @@ export function ScheduleScreen({ game }: { game: GameController }) {
           );
         })}
       </div>
-      <div className="debug">
-        <label>
-          调试发挥档（正式游玩固定「正常」，待制作人拍板的推荐）{" "}
-          <select
-            value={game.playSkill}
-            onChange={(event) => game.setSkillBand(event.target.value as SkillBand)}
-          >
-            {BANDS.map((band) => (
-              <option key={band} value={band}>
-                {BAND_LABEL[band]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {showDebug && (
+        <div className="debug">
+          <label>
+            调试发挥档（正式游玩固定「正常」，待制作人拍板的推荐）{" "}
+            <select
+              value={game.playSkill}
+              onChange={(event) => game.setSkillBand(event.target.value as SkillBand)}
+            >
+              {BANDS.map((band) => (
+                <option key={band} value={band}>
+                  {BAND_LABEL[band]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       <p className="footnote">
         证据显示名（只列名字，Demo 不发放、不设商店）：F1 {names.F1}；F3 {names.F3}；E4_half {names.E4_half}。
       </p>

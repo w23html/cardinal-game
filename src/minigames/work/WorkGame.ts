@@ -1,8 +1,9 @@
 import type { MiniGame, MiniGameResult } from "../../core/types";
 import { formatGold } from "../../core/economy/money";
 import type { FatigueConfig, WorkFile } from "../../data/schemas";
+import { resolveWorkMaxMarks } from "../../core/types";
 import { buildLedger, type LedgerRow } from "./puzzle";
-import { scoreWork } from "./scoring";
+import { canMarkAnother, scoreWork } from "./scoring";
 
 export function createWorkGame(work: WorkFile, fatigue: FatigueConfig): MiniGame {
   return {
@@ -12,6 +13,7 @@ export function createWorkGame(work: WorkFile, fatigue: FatigueConfig): MiniGame
       const spots = diff.spotsByDay[config.day - 1];
       const rows = buildLedger(config.day, spots);
       const selected = new Set<string>();
+      const markCap = resolveWorkMaxMarks(spots, work.maxMarks);
       let finished = false;
       let delivered = false;
       let pendingResult: MiniGameResult | null = null;
@@ -29,12 +31,12 @@ export function createWorkGame(work: WorkFile, fatigue: FatigueConfig): MiniGame
           : config.fatigueTier === 1
             ? ` 疲惫 I，工资 ×${fatigue.tier1.wageMul}。`
             : ` 疲惫 II，工资 ×${fatigue.tier2.wageMul}。`;
-      lede.textContent = `标出你认为记错的行。误标不得钱，也不扣底薪。底薪 ${diff.base} 金，找对一处 +${diff.perSpot} 金。${wageNote}`;
+      lede.textContent = `标出记错的行，最多勾 ${markCap} 处。实发按正确勾选减去误标，再除以错处数。底薪 ${diff.base} 金，错处 ${spots}。${wageNote}`;
       const table = document.createElement("table");
       table.className = "work-table";
       const body = document.createElement("tbody");
       for (const row of rows) {
-        body.append(renderRow(row, selected));
+        body.append(renderRow(row, selected, markCap));
       }
       table.append(body);
       const report = document.createElement("div");
@@ -55,8 +57,7 @@ export function createWorkGame(work: WorkFile, fatigue: FatigueConfig): MiniGame
           wageMulTier1: fatigue.tier1.wageMul,
           wageMulTier2: fatigue.tier2.wageMul,
           fatigueWageMulApplies: work.fatigueWageMulApplies,
-          payForFalsePositive: work.misMark.payForThatSpot,
-          deductBaseOnFalsePositive: work.misMark.deductBase,
+          falseMarkPenalty: work.falseMarkPenalty,
           hintAt2: work.d1Hints.hintAt2,
           hintAt3: work.d1Hints.hintAt3,
         });
@@ -65,7 +66,7 @@ export function createWorkGame(work: WorkFile, fatigue: FatigueConfig): MiniGame
         paintAnswers(body, rows, selected);
         report.innerHTML = "";
         const line = document.createElement("p");
-        line.textContent = `找对 ${score.found} / ${score.spots}，误标 ${score.falsePositives}。入账 ${formatGold(score.deltaCents)} 金。`;
+        line.textContent = `找对 ${score.found} / ${score.spots}，误标 ${score.falsePositives}。实发 ${formatGold(score.paidCents)} 金。`;
         report.append(line);
         for (const hint of score.hints) {
           const p = document.createElement("p");
@@ -78,11 +79,15 @@ export function createWorkGame(work: WorkFile, fatigue: FatigueConfig): MiniGame
           gameId: "work",
           difficulty: config.difficulty,
           outcome: "complete",
-          deltaCents: score.deltaCents,
+          deltaCents: score.paidCents,
           detail: {
             spots: score.spots,
             found: score.found,
             falsePositives: score.falsePositives,
+            maxMarks: score.maxMarks,
+            falseMarkPenalty: score.falseMarkPenalty,
+            fullCents: score.fullCents,
+            paidCents: score.paidCents,
             baseCents: score.baseCents,
             perSpotCents: score.perSpotCents,
             hints: score.hints,
@@ -98,12 +103,43 @@ export function createWorkGame(work: WorkFile, fatigue: FatigueConfig): MiniGame
         delivered = true;
         onResult(pendingResult);
       };
+      const leave = document.createElement("button");
+      leave.type = "button";
+      leave.textContent = "离开";
+      const onLeave = () => {
+        if (finished || delivered) return;
+        delivered = true;
+        onResult({
+          gameId: "work",
+          difficulty: config.difficulty,
+          outcome: "complete",
+          deltaCents: 0,
+          detail: {
+            spots,
+            found: 0,
+            falsePositives: 0,
+            maxMarks: markCap,
+            falseMarkPenalty: work.falseMarkPenalty ?? 1,
+            fullCents: 0,
+            paidCents: 0,
+            baseCents: 0,
+            perSpotCents: 0,
+            hints: [],
+          },
+          flags: { earlyAbort: true },
+        });
+      };
       button.addEventListener("click", onClick);
-      wrap.append(title, lede, table, report, button);
+      leave.addEventListener("click", onLeave);
+      const actions = document.createElement("div");
+      actions.className = "row-btns";
+      actions.append(button, leave);
+      wrap.append(title, lede, table, report, actions);
       host.append(wrap);
       return {
         stop() {
           button.removeEventListener("click", onClick);
+          leave.removeEventListener("click", onLeave);
           host.innerHTML = "";
         },
       };
@@ -111,12 +147,16 @@ export function createWorkGame(work: WorkFile, fatigue: FatigueConfig): MiniGame
   };
 }
 
-function renderRow(row: LedgerRow, selected: Set<string>): HTMLTableRowElement {
+function renderRow(row: LedgerRow, selected: Set<string>, maxMarks: number): HTMLTableRowElement {
   const tr = document.createElement("tr");
   const mark = document.createElement("td");
   const box = document.createElement("input");
   box.type = "checkbox";
   box.addEventListener("change", () => {
+    if (box.checked && !canMarkAnother(selected.size, maxMarks)) {
+      box.checked = false;
+      return;
+    }
     if (box.checked) selected.add(row.id);
     else selected.delete(row.id);
     tr.classList.toggle("marked", box.checked);

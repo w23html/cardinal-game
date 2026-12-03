@@ -1,7 +1,7 @@
 # 玩法 Demo 轻量技术框架与接口规范
 
-- 文档版本：v0.7
-- 日期：2026-12-03（Asia/Shanghai）
+- 文档版本：v0.8.1
+- 日期：2026-12-04（Asia/Shanghai）
 - 仓库：https://github.com/w23html/cardinal-game（`main`，当前为空）
 - 技术栈（已定）：TypeScript + Vite + React（日程 / 菜单 / 结算 / 查错账 UI）+ PixiJS（21 点、K 线画面与动画）
 - 部署：静态站点，浏览器打开即玩；美术全部占位（色块 + 文字）；立绘只放固定币袋占位，不做差分切换
@@ -9,6 +9,26 @@
 - 正式数值表：`/workspace/planning/params_v0.3.7.json`（策划已定为第一章经济正式表；经济数字与前一正式表相同。对齐来源以 JSON `aligned_story` 为准：剧情提案 v0.4.1（铜印加强版已由 Cardinal 转达定为第一章真相；v0.4.2 仅定稿收尾、结构不变，不必等））
 
 ## 变更记录
+
+### v0.8.1（2026-12-04，Asia/Shanghai）
+
+策划答复（对 v0.8 口径问题）：
+
+- `fatigueAffectsWinRate` **定为 `false`**，不再是待确认项，已从第 8 节移除。`accuracy_pp` 只用于股票（stock）与查账（audit）的模拟；下一版 params 将加 `accuracy_pp.applies_to = ["stock","audit"]`。类型预留该可选字段；缺省时按此含义解释。21 点实际胜率公式不再含疲惫项。
+- 查错账新结算（将写入 params v0.3.8 的 `audit.false_mark_penalty`、`audit.max_marks`）：实发 = `floor(满额 × max(0, 正确勾选数 − 误标数) ÷ 错误行总数)`；勾选上限 = 错误行数 + 1，超出由 UI 禁止。`WorkConfig` 增加这两个可选字段，默认 `false_mark_penalty=1`、`max_marks=错误行数+1`。v0.3.8 发布前代码先用这两项默认值。
+- 第 8 节 21 点牌谱口径对齐：胜负先按 p 独立抽取，再生成牌面并打散；看明牌对着打，额外收益上限是 0pp。
+
+### v0.8（2026-12-04，Asia/Shanghai）
+
+对照 QA 对 demo PR #1 的口径问题（报告见 Cursor Canvas「PR #1 玩法 Demo 评审」），写入下列决定。正式数值表仍为 `params_v0.3.7.json`，经济数字不变。
+
+- 疲惫是否影响 21 点胜率：策划未写明 `accuracy_pp` 作用于 21 点实际胜率；`sim_v036.py`（v0.3.7 未另做 sim_v037）也不扣这项。做成可配开关 `fatigueAffectsWinRate`，**默认 false**，标「待策划确认」。若开启，则 `p = clip(winRate + 破绽加成 + accuracy_pp/100)`，clip 为 `[0.05, 0.97]`。
+- 炒股方向正确率与查错账正确率标为 `simOnly`：只约束策划模拟器与平衡验算，Demo 由玩家自己选择，代码不拿这些数字掷骰。Demo 里疲惫只作用于工资倍率、商店价格倍率，以及上一款开关。
+- 允许 `cancelSelection`：从难度页退回日程，不扣行动点、次数、金币，也不触发「这一眼」。`GameCommands` 同时补上 `acknowledgeSealReceipt()`。
+- 0 把离场不算「有效进一次」，语义同 `cancelSelection`（修 BUG-01）。「这一眼」先用后扣的计费点是「启用后至少打完一把」。
+- 取消平局重发：发牌器不生成推荐打法下的平局牌面；玩家偏离后若桌面打平，退还本金、算作打了一把，不重发。内部生成重试上限为 `generatorMaxRetries`（建议 50），超过则用预置牌谱兜底，对玩家不可见。
+- 发挥档只在 `import.meta.env.DEV` 或 URL `?debug=1` 时显示，正式界面隐藏，正式环境固定正常发挥。
+- BUG-02：偏离推荐打法抬高胜率不算合法偏离。输牌须程序生成并做分支校验（推荐要输的牌面，任何要/停分支都不能赢，最多打平）；赢牌只要求按推荐打法能赢。牌谱池不再按明牌固定对应。验收：大样本「反推荐打法」长期胜率 ≤ 配置 p。
 
 ### v0.7（2026-12-03，Asia/Shanghai）
 
@@ -84,6 +104,8 @@
 金额在运行时用「分」记账（1 金 = 100 分）。黑杰克 3:2 记为赢得 150 分 / 100 分本金，可整除。
 
 凡仍标注「待制作人拍板」或「待制作人确认」的项按策划建议值写入配置，实现时必须保留该标注，不得写成已拍板。`newbieProtection.enabled`、`dealerTell.effect.winRateBonus`、`dealerTell.effect.refundFirstLoss`、`chapter_restart`、`halfGuideEnabled` 与 `confession_letter.status`（半引导）均标「暂定，待制作人确认」。
+
+`fatigueAffectsWinRate` **已定为 `false`**：`accuracy_pp` 只用于 stock / audit 的模拟（预留可选字段 `applies_to: ["stock","audit"]`），不进入 21 点胜率。炒股 / 查错账的发挥正确率字段为 `simOnly`，Demo 不用于掷骰。
 
 ---
 
@@ -184,7 +206,7 @@ cardinal-game/
 | 小游戏框架 | 统一 `start(config, difficulty)` + `onResult(MiniGameResult)` | Demo 必做 |
 | 21 点 | 每天最多 5 把、占 1 AP；发牌控制；「这一眼」本场生效 | Demo 必做 |
 | 炒股 | 2 只普通股 + 1 只隐藏线索股；一次访问 5 跳；logo 藏 K 线 | Demo 必做 |
-| 查错账 | 低收益；找出同构错账；误标不得钱不扣底薪 | Demo 必做（发题，不发证据卡） |
+| 查错账 | 低收益；找出同构错账；实发按满额比例（正确勾选 − 误标）结算，勾选上限为错误行数 + 1 | Demo 必做（发题，不发证据卡） |
 | 道具 | 「这一眼」：8 金、全章 1 次、D1 夜门口必得、先用后扣 | Demo 必做 |
 | 结局判定（100 金线） | 仅在 D3 夜：扣食宿、再扣情报筹备（推荐），然后判余额 ≥ 100 | Demo 必做 |
 | UI 层 | React 屏幕流 + Pixi 小游戏画面；占位美术；定名用月鉴事务所等 | Demo 必做 |
@@ -358,7 +380,7 @@ export interface MiniGameStartConfig {
   difficulty: Difficulty;
   day: DayIndex;
   slot: TimeSlot;
-  /** 正式游玩固定 'normal'（待制作人拍板，此为策划推荐）。调试面板可改 */
+  /** 正式环境固定 'normal'。新手/高手仅 import.meta.env.DEV 或 ?debug=1 时显示 */
   skillBand: SkillBand;
   goldCents: GoldCents;
   fatigueTier: 0 | 1 | 2;
@@ -444,7 +466,9 @@ export interface MiniGameResult {
   flags?: {
     clueDiscovered?: boolean;
     tellConsumed?: boolean;
+    /** 0 把 / 未开局离场：必须为 true，且 deltaCents=0、tellConsumed 不得为 true */
     earlyAbort?: boolean;
+    countedAsVisit?: boolean;      // 21 点：handsPlayed >= 1 才为 true
   };
 }
 
@@ -480,10 +504,46 @@ export interface StockResultDetail {
   discoveredThisVisit: boolean;
 }
 
+/** 查错账配置。falseMarkPenalty / maxMarks 将对应 params v0.3.8 的 audit.*；缺省用默认值。 */
+export interface WorkConfig {
+  /** 默认 1。对应即将发布的 audit.false_mark_penalty */
+  falseMarkPenalty?: number;
+  /** 勾选上限。缺省为该日错误行数 + 1。对应即将发布的 audit.max_marks */
+  maxMarks?: number;
+}
+
+export const WORK_FALSE_MARK_PENALTY_DEFAULT = 1 as const;
+
+export function resolveWorkMaxMarks(errorRows: number, configured?: number): number {
+  return configured ?? errorRows + 1;
+}
+
+/**
+ * 实发 = floor(满额 × max(0, 正确勾选数 − falseMarkPenalty × 误标数) ÷ 错误行总数)。
+ * 满额 =（底薪 + 每处奖励 × 错误行数）再乘疲惫工资倍率（到分）。
+ * v0.3.8 发布前使用默认 penalty=1。
+ */
+export function workPaidCents(opts: {
+  fullCents: GoldCents;
+  correctMarks: number;
+  falseMarks: number;
+  errorRows: number;
+  falseMarkPenalty?: number;
+}): GoldCents {
+  if (opts.errorRows <= 0) return 0;
+  const penalty = opts.falseMarkPenalty ?? WORK_FALSE_MARK_PENALTY_DEFAULT;
+  const score = Math.max(0, opts.correctMarks - penalty * opts.falseMarks);
+  return Math.floor((opts.fullCents * score) / opts.errorRows);
+}
+
 export interface WorkResultDetail {
-  spots: number;
-  found: number;
-  falsePositives: number;
+  spots: number;                   // 错误行总数
+  found: number;                   // 正确勾选数
+  falsePositives: number;          // 误标数
+  maxMarks: number;                // 勾选上限（默认 spots+1）
+  falseMarkPenalty: number;        // 默认 1
+  fullCents: GoldCents;            // 满额（含疲惫工资倍率）
+  paidCents: GoldCents;            // 实发，写入 MiniGameResult.deltaCents
   baseCents: GoldCents;
   perSpotCents: GoldCents;
   hints: string[];
@@ -500,8 +560,18 @@ export interface MiniGame {
 
 export interface FatigueState {
   streak: 0 | 1 | 2;
-  /** 0 = 无；1 = 疲惫 I（正确率 -10pp，工资 ×0.8）；2 = 疲惫 II（-20pp，工资 ×0.6） */
+  /** 0 = 无；1 = 疲惫 I（工资 ×0.8）；2 = 疲惫 II（工资 ×0.6，商店 ×1.5）。accuracy_pp 不进 21 点。 */
   tier: 0 | 1 | 2;
+}
+
+/**
+ * 疲惫正确率扣减（simOnly）。
+ * appliesTo 预留：下一版 params 将写 accuracy_pp.applies_to = ["stock","audit"]。
+ * 缺省时按只用于股票与查账模拟解释，不作用于 21 点。
+ */
+export interface FatigueAccuracyPp {
+  accuracyPp: -10 | -20;
+  appliesTo?: Array<"stock" | "audit">;
 }
 
 export interface Ending {
@@ -541,6 +611,8 @@ export type GameEvents = {
   "ap:consumed": { day: DayIndex; slot: TimeSlot; actionType: ActionType; remaining: number };
   "action:selected": { action: Action };
   "difficulty:selected": { actionType: ActionType; difficulty: Difficulty };
+  "selection:cancelled": { from: "difficulty" | "minigame_unplayed" };
+  "seal:acknowledged": { number: "三印·己巳·一七四" };
   "minigame:started": { config: MiniGameStartConfig };
   "minigame:finished": { result: MiniGameResult };
   "economy:changed": { entry: LedgerEntry };
@@ -561,9 +633,16 @@ export interface EventBus {
 export interface GameCommands {
   newGame(seed?: number): void;
   continueGame(): void;
+  /** D1 出门前交印回执确认，不占 AP。 */
+  acknowledgeSealReceipt(): void;
   selectAction(type: ActionType): void;
   selectDifficulty(difficulty: Difficulty): void;
-  useDealerTell(): void;           // 本场启用已授予的「这一眼」
+  /**
+   * 从难度页退回日程。不扣行动点、当天次数、金币，也不启用或扣「这一眼」。
+   * 已进入小游戏但 0 把 / 未开仓 / 未开始查账即离开，必须走同一实现（不算有效进一次）。
+   */
+  cancelSelection(): void;
+  useDealerTell(): void;           // 本场启用已授予的「这一眼」；0 把离场不得消耗或扣费
   acknowledgeSettlement(): void;
   retryFromDay1(): void;
 }
@@ -828,8 +907,9 @@ export interface ChapterSetupConfig {
   "allowDeposit": false,
   "allowPawn": false,
   "fatigue": {
-    "tier1": { "afterUnpaidNights": 1, "accuracyDelta": -0.10, "wageMul": 0.8, "shopMul": 1.0 },
-    "tier2": { "afterUnpaidNights": 2, "accuracyDelta": -0.20, "wageMul": 0.6, "shopMul": 1.5 },
+    "tier1": { "afterUnpaidNights": 1, "accuracyPp": -10, "appliesTo": ["stock", "audit"], "wageMul": 0.8, "shopMul": 1.0 },
+    "tier2": { "afterUnpaidNights": 2, "accuracyPp": -20, "appliesTo": ["stock", "audit"], "wageMul": 0.6, "shopMul": 1.5 },
+    "accuracyPpNote": "accuracy_pp 只用于 stock/audit 模拟。appliesTo 预留，对应下一版 params 的 accuracy_pp.applies_to；缺省时按 [stock,audit] 解释。不作用于 21 点（fatigueAffectsWinRate 已定为 false）。",
     "cap": 2
   },
   "shopMulAppliesTo": ["npc_pu_san", "npc_zhou_mian", "loc_telegraph", "npc_aivi"],
@@ -906,7 +986,16 @@ export interface ChapterSetupConfig {
   "allowInsurance": false,
   "generatePush": false,
   "ignorePush": true,
-  "accidentalPush": "refund_and_redeal_same_outcome",
+  "accidentalPush": "refund_count_as_hand_no_redeal",
+  "generatorMaxRetries": 50,
+  "loseHandValidation": "no_deviate_branch_can_win_push_allowed",
+  "winHandValidation": "recommended_play_wins",
+  "cardBookNotKeyedByUpcard": true,
+  "fatigueAffectsWinRate": {
+    "status": "decided",
+    "enabled": false,
+    "note": "已定：不把疲惫 accuracy_pp 计入 21 点实际胜率。accuracy_pp 只用于 stock/audit 模拟。"
+  },
   "skillBaseWinRate": { "novice": 0.68, "normal": 0.80, "expert": 0.88 },
   "difficulty": {
     "easy":     { "winRateDelta": 0.05, "capMul": 0.7 },
@@ -950,9 +1039,12 @@ export interface ChapterSetupConfig {
   "livePlay": {
     "liveSkillBand": "normal",
     "noviceExpertAreDebugOnly": true,
+    "debugSkillBandVisibleWhen": ["import.meta.env.DEV", "url:?debug=1"],
+    "productionSkillBand": "normal",
     "hiddenCrossSessionSkillDetect": false,
     "followAdviceEqualsRolled": true,
-    "deviateUsesRealCompare": true
+    "deviateUsesRealCompare": true,
+    "deviateLongRunWinRateMustNotExceedP": true
   }
 }
 ```
@@ -976,7 +1068,8 @@ export interface ChapterSetupConfig {
   "skillBaseAccuracy": { "novice": 0.58, "normal": 0.70, "expert": 0.82 },
   "clueCorrectRateIfFound": 0.90,
   "foundAccuracyRule": 0.90,
-  "foundAccuracyNote": "发现后各技能档统一用 stock.clue_correct_rate_if_found=0.90；已删除 skill.clue_stock_accuracy_bonus / floor。",
+  "simOnly": ["skillBaseAccuracy", "clueCorrectRateIfFound", "foundAccuracyRule", "difficulty.*.accuracyDelta", "difficulty.*.normalAccuracy"],
+  "foundAccuracyNote": "发现后各技能档统一用 stock.clue_correct_rate_if_found=0.90。以上正确率字段均为 simOnly：只约束策划模拟器与平衡验算。Demo 由玩家自己判断涨跌，代码不得用这些数字掷骰。",
   "difficulty": {
     "easy": { "normalTick": 0.06, "clueTick": 0.15, "accuracyDelta": 0.08,
       "normalAccuracy": { "novice": 0.66, "normal": 0.78, "expert": 0.90 } },
@@ -1064,7 +1157,7 @@ export interface ChapterSetupConfig {
 - 第 1 天徽标已挂出，但「端详 / 验货」也不能完成发现，也不能按线索股大波动交易。
 - 三条 `anyOneOf` 满足其一即可。Demo 可玩主路径是第 1 条（D2 起端详/验货）。第 2 条依赖 E1/E1a，Demo 无证据卡时自然走不到，但判定函数要写好。第 3 条若 Demo 不加书记/艾薇那句提示则不触发，配置与判定仍要预留。
 
-发现后不设收益上限。发现后方向判断正确率各技能档统一为 `stock.clue_correct_rate_if_found = 0.90`（已删除 `skill.clue_stock_accuracy_bonus` / `floor`，不再按发挥档另加加成）。初价只用于行情展示；下单仓位仍按 `min(当前金币, 当日仓位上限)`。普通股 `tickMax` 为 0.1（与 `normal_tick_max` 一致）；简单档单跳仍用 `normalTick` 0.06。
+发现后不设收益上限。发现后方向判断正确率字段 `clue_correct_rate_if_found = 0.90` 以及未发现时的发挥 / 难度正确率为 **simOnly**（已删除加成 / 下限公式）：只约束策划模拟器与平衡验算，Demo 由玩家自己判断涨跌，代码不得用这些数字掷骰。初价只用于行情展示；下单仓位仍按 `min(当前金币, 当日仓位上限)`。普通股 `tickMax` 为 0.1（与 `normal_tick_max` 一致）；简单档单跳仍用 `normalTick` 0.06。
 
 ### 4.4 `work.json` — 查错账
 
@@ -1076,8 +1169,15 @@ D3 处数已确认，与 params `errors_by_day` 第三项及 D2 相同：简单 
   "skillBaseAccuracy": { "novice": 0.55, "normal": 0.70, "expert": 0.85 },
   "demoGrantsEvidenceItems": false,
   "misMark": { "payForThatSpot": false, "deductBase": false },
-  "payout": "base + perSpot * 正确找出的错处数",
+  "payout": "floor(满额 * max(0, 正确勾选数 - falseMarkPenalty * 误标数) / 错误行总数)",
+  "fullPay": "base + perSpot * 错误行总数，再乘疲惫工资倍率",
+  "falseMarkPenalty": 1,
+  "maxMarks": "errorRows + 1",
+  "maxMarksUi": "forbid_over_cap",
+  "auditFieldsPendingParams": "v0.3.8 将增加 audit.false_mark_penalty、audit.max_marks；发布前代码用上述默认值",
   "fatigueWageMulApplies": true,
+  "accuracySimOnly": true,
+  "accuracyNote": "skill / accuracyDelta / accuracy 表为 simOnly，只约束策划模拟器。Demo 由玩家自己标错账，代码不得用这些正确率掷骰。疲惫在 Demo 只改工资倍率与商店倍率，不改 21 点胜率。accuracy_pp 只用于 stock/audit 模拟。",
   "difficulty": {
     "easy": {
       "base": 5, "perSpot": 1, "accuracyDelta": 0.15,
@@ -1123,7 +1223,7 @@ D3 处数已确认，与 params `errors_by_day` 第三项及 D2 相同：简单 
 }
 ```
 
-Demo 无证据卡：`grants` 字段忽略，只发提示、不算道具。简单档只有 2 处，本来就拿不到完整 E1 提示。纯打工远达不到 100。
+结算：满额 = 底薪 + 每处奖励 × 错误行总数，再乘疲惫工资倍率；实发 = `floor(满额 × max(0, 正确勾选数 − falseMarkPenalty × 误标数) ÷ 错误行总数)`。默认 `falseMarkPenalty=1`、勾选上限 `maxMarks=错误行数+1`，超出上限的勾选必须在 UI 禁止，不得事后再扣。这两个字段对应即将发布的 `audit.false_mark_penalty` / `audit.max_marks`，v0.3.8 发布前先用默认值。Demo 无证据卡：`grants` 字段忽略，只发提示、不算道具。简单档只有 2 处，本来就拿不到完整 E1 提示。纯打工远达不到 100。
 
 ### 4.5 `items.json` — 道具「这一眼」
 
@@ -1561,12 +1661,14 @@ v0.3.5 相对 v0.3.4 的 16 个新增键、8 个修改键、1 个删除键全部
 stateDiagram-v2
   [*] --> Title
   Title --> SealReceipt: 新游戏（尚未交印回执）
-  SealReceipt --> Schedule: 已看回执（不占 AP）
+  SealReceipt --> Schedule: acknowledgeSealReceipt（不占 AP）
   Title --> Schedule: 会话恢复未结束的一局（已过回执）
   Schedule --> Schedule: D1 夜开始时门口必得「这一眼」
   Schedule --> Difficulty: 选择赌场 / 炒股 / 打工
+  Difficulty --> Schedule: cancelSelection（不扣任何东西）
   Difficulty --> MiniGame: start(config, difficulty)
-  MiniGame --> ActionSettle: onResult(MiniGameResult)
+  MiniGame --> Schedule: 0 把/未开局离场（等同 cancelSelection）
+  MiniGame --> ActionSettle: onResult（有效进一次，≥1 把或已开局）
   ActionSettle --> Schedule: 当日仍有 AP
   ActionSettle --> DaySettle: 当日 AP = 0
   DaySettle --> Schedule: day < 3（扣食宿，进入下一天白）
@@ -1580,15 +1682,17 @@ stateDiagram-v2
 2. **D1 交印回执（Demo 必做，不占 AP）**：新游戏进入第 1 天白天第一次日程选择之前，必经 `seal_receipt` 节点（地点：月鉴事务所抽屉）。展示编号「三印·己巳·一七四」，确认后置 `sealReceiptSeen=true` 再进入日程。不占行动点、不扣金。Demo 用占位文案即可；不要在 Demo 里暗示匣中是这枚印，也不要做 D2 缴回册（正式版可选）。
 3. **日程选择**：展示日数、白/夜、剩余 AP、余额、是否已获得「这一眼」。三个行动入口。若当日赌场把数已用尽，赌场入口禁用。
 4. **D1 夜必得**：进入第 1 天夜时段时触发赌场门口事件，自动授予「这一眼」，不占 AP，当时不扣款。可配一句沈秋台词。不可做成入口可选购买。从未在 D1 夜出门则不授予（正常 Demo 日程不应出现这种情况）。
-5. **自选难度**：每次进入小游戏前选简单 / 标准 / 困难。默认「标准」。
-6. **小游戏**：`registry.get(id).start(config, host, onResult)`。21 点 / 炒股走 Pixi，查错账可用 React。
-7. **行动结算与入账顺序（写死）**：
+5. **自选难度**：每次进入小游戏前选简单 / 标准 / 困难。默认「标准」。允许 `cancelSelection`：从难度页退回日程，不扣行动点、当天次数、金币，也不触发「这一眼」。
+6. **0 把 / 未开局离场**：进入 21 点后一把没打就离开，或炒股未开仓、查错账未开始就离开，等同 `cancelSelection`，不算「有效进一次」。不扣 AP、不扣当天赌场次数、不消耗也不扣「这一眼」的 8 金。先用后扣的计费点是「启用后至少打完一把」。打了 ≥1 把才算有效进一次赌场。
+
+7. **小游戏**：`registry.get(id).start(config, host, onResult)`。21 点 / 炒股走 Pixi，查错账可用 React。
+8. **行动结算与入账顺序（写死）**：
    1. 小游戏会话结束，把 `deltaCents` 记入账本；
    2. 若本场启用了「这一眼」，再扣 8 金（不够扣到 0）——先用后扣发生在会话结束之后、夜结算食宿之前；
    3. 若本场发现线索股，置 `clueFound=true`；
    4. 消耗 1 AP，白用完切夜。
-8. **日结算**：夜行动全部结束后扣 2 金食宿；不足则扣到 0、廊下过夜（月鉴事务所廊下）、`fatigue.streak+1`（上限 2）。D1/D2 进入下一天白，AP 与赌场把数重置，按欠宿刷新疲惫档。
-9. **D3 夜额外扣费后判定**（待制作人拍板，按策划推荐）：在当夜食宿之后、判 100 之前，扣除 25 金「情报筹备」；不够扣到 0 再判定。`goldCents >= 10000` → 通关占位；否则失败占位。中途 0 金不结束。失败后播放场面，再按 `chapter_restart` 从第 1 天清晨整章重开：已递出的信不保留，不算读档，不做简易模式（**暂定，待制作人确认**）。
+9. **日结算**：夜行动全部结束后扣 2 金食宿；不足则扣到 0、廊下过夜（月鉴事务所廊下）、`fatigue.streak+1`（上限 2）。D1/D2 进入下一天白，AP 与赌场把数重置，按欠宿刷新疲惫档。
+10. **D3 夜额外扣费后判定**（待制作人拍板，按策划推荐）：在当夜食宿之后、判 100 之前，扣除 25 金「情报筹备」；不够扣到 0 再判定。`goldCents >= 10000` → 通关占位；否则失败占位。中途 0 金不结束。失败后播放场面，再按 `chapter_restart` 从第 1 天清晨整章重开：已递出的信不保留，不算读档，不做简易模式（**暂定，待制作人确认**）。
 
 会话恢复可在新游戏、每段行动结算后、日结算后写入当前未结束一局（不是每日清晨档，也不是牌局中途）。`chapter_restart.in_run_save_or_rewrite = false`：单局内不能靠读档改写；失败结局后只能整章重开，不算读档。不要做按失败次数开放的每日清晨档。
 
@@ -1602,14 +1706,14 @@ stateDiagram-v2
 
 **每把流程：**
 
-1. 取配置胜率 `p = computeBlackjackWinRate(...)`，即 `clip(skillBase + difficultyDelta + tellBonus)`。正式游玩 `skillBand` 固定为 `normal`（故标准档无破绽时 `p = 0.80`，简单档 `p = 0.85`）。新手 / 高手仅调试面板使用。若本场启用破绽且 `dealerTell.effect.winRateBonus` 生效，则加上建议值 0.12（`dealer_tell.win_rate_bonus_pp = 12`），再 `clip` 到 `[0.05, 0.97]`。该加成 **待制作人确认**；开关关闭或取 0 时不要改 `p`。不要再实现「本场赢把数 +1」或强制某把必赢。
+1. 取配置胜率 `p = computeBlackjackWinRate(...)`，即 `clip(skillBase + difficultyDelta + tellBonus)`。**不计入疲惫**：`fatigueAffectsWinRate` 已定为 `false`；`accuracy_pp` 只用于 stock / audit 模拟。clip 范围按 `clip_probability` 为 `[0.05, 0.97]`。正式游玩 `skillBand` 固定为 `normal`（故标准档无破绽时 `p = 0.80`，简单档 `p = 0.85`）。新手 / 高手只在 `import.meta.env.DEV` 或 URL `?debug=1` 时显示，正式界面隐藏。若本场启用破绽且 `dealerTell.effect.winRateBonus` 生效，则加上建议值 0.12（`dealer_tell.win_rate_bonus_pp = 12`），再 clip。该加成 **待制作人确认**；开关关闭或取 0 时不要改 `p`。不要再实现「本场赢把数 +1」或强制某把必赢。
 2. 掷骰：`rolled = rng() < p ? "win" : "lose"`。每把单独掷，互不影响（`changesSampling = false` 的退本金也不改这一步）。
-3. **再为这个结果配牌**（看起来像合法 21 点，而不是先公平发牌再改结果）：
-   - `rolled = win`：约 8% 升级为玩家黑杰克（A+10，庄家非黑杰克，赔 3:2）；其余为庄家爆牌，或玩家最终点数严格大于庄家。
-   - `rolled = lose`：庄家点数更高，或玩家按推荐策略停牌后仍低于庄家。
+3. **再为这个结果配牌并打散**（看起来像合法 21 点，而不是先公平发牌再改结果）。胜负已按 p 抽完，发牌器只生成在推荐打法下结果等于该输赢的牌面，不生成平局牌面，生成后打散发放。牌谱池不得按庄家明牌固定对应。看明牌对着打的额外收益上限是 **0pp**（长期胜率不得高于配置 p）。若生成器需要重试，内部上限为 `generatorMaxRetries`（建议 50）；超过则改用预置牌谱兜底，对玩家不可见。
+   - `rolled = win`：约 8% 升级为玩家黑杰克（A+10，庄家非黑杰克，赔 3:2）；其余为庄家爆牌，或玩家按推荐打法最终点数严格大于庄家。校验：按推荐打法必须能赢。
+   - `rolled = lose`：必须**按程序生成**，并做分支校验——枚举玩家所有要牌 / 停牌决策分支，确保**没有任何分支能赢**（最多打平）。不得把「记死牌谱、在特定明牌下反着推荐打就能赢」当成合法偏离。
 4. **推荐策略**（桌边可淡色提示）：12 以下要牌；17 及以上停；12–16 视庄家明牌（7+ 要，6- 停）。玩家按此策略走完，本把实际结果必须等于 `rolled`。
-5. **偏离**：若玩家不按推荐策略走（例如该停硬要、该要却过早停），按桌面真实比点结算（可爆牌，或输掉已掷出的 win）。不要为了凑任何整场胜率（包括旧的 48% 对照）去改尚未打的牌，也没有整场配额可以重分配。
-6. 不做加倍、分牌、保险。不主动生成平局。若比点偶然打平：退回本金，该把不计入赢或输；**不要重新掷骰**，按同一把已掷出的 `rolled` 重新配牌。
+5. **偏离**：若玩家不按推荐策略走（例如该停硬要、该要却过早停），按桌面真实比点结算（可爆牌，或输掉已掷出的 win）。不要为了凑任何整场胜率（包括旧的 48% 对照）去改尚未打的牌，也没有整场配额可以重分配。**看明牌对着打的额外收益上限是 0pp**：偏离推荐打法的长期胜率不得高于配置 p（BUG-02 实测从 0.80 抬到约 0.896，按 bug 修，不算合法偏离）。验收见第 7 节：跑大样本「反推荐打法」策略，胜率 ≤ p。
+6. 不做加倍、分牌、保险。**取消平局重发**。发牌器不生成推荐打法下的平局。若玩家偏离推荐打法，桌面打出了平局：按平局退还本金，**算作打了一把**，不重发、不重新掷骰。这样就不需要给重发设上限。
 7. 下注：玩家在 `[min_bet, 当日 cap]` 内自选，且不超过当前余额。界面按 `blackjack.table_rules.guided_bet_fraction` 给出推荐（余额不足 10 金 → 0.50，否则 0.65），**不强制**。`min_bet = 1` 金；单注上限取 `bet_cap_effective_by_diff`（标准 D1/D2/D3 为 3/8/40，简单 2/6/28，困难 4/12/60），不要再乘倍率取整。余额不足 1 金则提前结束本场。普通赢 1:1，黑杰克 3:2。
 8. **首输退本金**（可配，**待制作人确认**）：若 `newbieProtection.enabled` 且当日在 `days`（建议 D1、D2），或本场启用破绽且 `dealerTell.effect.refundFirstLoss` 为 true，则本场第一次实际输掉的那把退回本金（净 0）。抽样与 `rolled` 不变，该把仍记为输。两种来源同时生效时，同一把只退一次。平局退本不是本规则。
 9. 牌面用色块 + 点数文字。
@@ -1628,6 +1732,7 @@ export function rollIndependentHand(
 }
 
 /** p = clip(skillBase + difficultyDelta + (tellActive ? winRateBonus : 0)) */
+/** p 不含疲惫。fatigueAffectsWinRate 已定为 false；accuracy_pp 只用于 stock/audit 模拟。 */
 export function computeBlackjackWinRate(opts: {
   skillBase: number;
   difficultyDelta: number;
@@ -1636,6 +1741,14 @@ export function computeBlackjackWinRate(opts: {
 }): number {
   const bonus = opts.tellActive ? opts.tellWinRateBonus : 0;
   return clipProb(opts.skillBase + opts.difficultyDelta + bonus);
+}
+
+/** 发挥档 UI：仅 Vite DEV 或 URL ?debug=1 时显示。正式界面隐藏，固定 normal。 */
+export function shouldShowDebugSkillBand(opts: {
+  viteDev: boolean;                // import.meta.env.DEV
+  urlSearch: string;
+}): boolean {
+  return opts.viteDev || new URLSearchParams(opts.urlSearch).get("debug") === "1";
 }
 
 /** 引导下注比例：余额不足 10 金 → 0.50，否则 0.65。仅推荐，不强制。 */
@@ -1671,13 +1784,14 @@ export function recommendedBetCents(
 
 ### 6.2 每日次数限制
 
-- 赌场占 **1 AP**，把数是 **日限额 5 把**。当天再进赌场时 `handsLeftToday=0`，入口禁用。每天最多有效进一次赌场。
-- 炒股、打工没有日次数限制，只受 AP 限制。一次炒股固定走 5 跳。
+- 赌场占 **1 AP**，把数是 **日限额 5 把**。每天最多**有效进一次**赌场。有效进一次的定义：本场 **至少打完 1 把**。进入赌桌后一把没打就离开，不算有效进入，等同 `cancelSelection`：不扣行动点、不扣当天次数、不消耗也不扣「这一眼」。当天若尚未有效进入，入口仍可再进。
+- 有效进一次后，即便提前离场，当天赌场入口禁用（已消耗 1 AP 与该日次数）。`handsLeftToday` 只在有效场次里递减。
+- 炒股、打工没有日次数限制，只受 AP 限制。一次炒股固定走 5 跳。未开仓 / 未开始查账即离开，同样等同 `cancelSelection`，不扣 AP。
 
 ### 6.3 道具「这一眼」
 
 - 显示名 **这一眼**，价格 **8 金**（`dealer_tell.price`），全章 **1 次**，不占时段。沈秋（女，外号骰子沈）。建议使用时机：D3 夜（日上限最高的那场）。
-- **D1 夜赌场门口必得**，不是可选商店。当时不扣款；启用的那一场结束再扣 8 金，不够扣到 0（先用后扣，买不起也能用）。
+- **D1 夜赌场门口必得**，不是可选商店。当时不扣款。先用后扣的计费点是「**启用后至少打完一把**」：该有效场次结束后再扣 8 金，不够扣到 0（买不起也能用）。若启用后 0 把离场，不消耗次数、不扣 8 金，本场视为未使用，「这一眼」仍可在之后使用。
 - **效果**（可配，**待制作人确认**；建议值来自 `dealer_tell.win_rate_bonus_pp` / `refund_first_loss`）：
   - `dealerTell.effect.winRateBonus`：建议 **0.12**，本场每把 `p = clip(base + 0.12)`。
   - `dealerTell.effect.refundFirstLoss`：建议 **true**，退回本场第一次输的本金（与新客保护同时生效时只退一次）。
@@ -1695,7 +1809,7 @@ export function recommendedBetCents(
 
 （D1 吞吐整理，D2 开始堆积，D3 拍卖前做实；每天各留一次回撤。）未发现时幅度用 `normalTick`，发现后用 `clueTick`（15% / 25% / 35%）；符号始终相同。每天的 5 跳是总曲线切片 `[(day-1)*5, day*5)`。
 
-**发现（Demo 必做，按 `stocks.json` 的 `discovery` 实现）**：不是自动弹出。最早在 **第 2 天白天**。第 1 天无名黄铜徽标已挂在行情板边，只能看见；选择「端详」或「验货」也只会感到「羽纹像行情，但今天还对不上可交易的名字」，**不能完成发现，不能按大波动交易**。满足 `anyOneOf` 三条之一即算发现：① D2 白天起端详/验货并认出羽纹是行情（Demo 可玩主路径）；② 用 E1 或 E1a 底单蜡封戳/户名缩写对上徽标（Demo 无卡时走不到，判定仍要写）；③ 听到书记或艾薇「羽纹看着是饰，有人当行情读」（可选钩子：D2 夜廊下碎屑「走澜羽的仓」）。发现后不设收益上限。发现后方向判断正确率各技能档统一为 `stock.clue_correct_rate_if_found = 0.90`，不再按发挥档另加加成。
+**发现（Demo 必做，按 `stocks.json` 的 `discovery` 实现）**：不是自动弹出。最早在 **第 2 天白天**。第 1 天无名黄铜徽标已挂在行情板边，只能看见；选择「端详」或「验货」也只会感到「羽纹像行情，但今天还对不上可交易的名字」，**不能完成发现，不能按大波动交易**。满足 `anyOneOf` 三条之一即算发现：① D2 白天起端详/验货并认出羽纹是行情（Demo 可玩主路径）；② 用 E1 或 E1a 底单蜡封戳/户名缩写对上徽标（Demo 无卡时走不到，判定仍要写）；③ 听到书记或艾薇「羽纹看着是饰，有人当行情读」（可选钩子：D2 夜廊下碎屑「走澜羽的仓」）。发现后不设收益上限。`stock.clue_correct_rate_if_found = 0.90` 以及未发现时的发挥 / 难度正确率均为 **`simOnly`**：只约束策划模拟器与平衡验算。Demo 里每跳由玩家自己看涨看跌，游戏代码不得用这些正确率替玩家掷骰。
 
 Demo 的「端详」或「验货」徽标是发现交互，**不扣提问点、不走正式版 `inspection` 表**（见第 4.9 节）。
 
@@ -1713,7 +1827,7 @@ Demo 的「端详」或「验货」徽标是发现交互，**不扣提问点、�
 | 线索股单跳（发现后） | 15% | 25% | 35% |
 | 查错账 | 底 5、2 处、+1/处 | 底 4、D1 三处 / 其后 2 处、+1/处 | 底 2、3 处、+2/处 |
 
-「简单 = 更好玩但赚得少，不是更好过关」。疲惫修正加在正确率 / 打工工资上：I 为 -10pp 与工资 ×0.8，II 为 -20pp 与工资 ×0.6。
+「简单 = 更好玩但赚得少，不是更好过关」。炒股 / 查错账表中的正确率与发挥档数字是 **simOnly**，Demo 不用于掷骰。疲惫在 Demo 里只作用于打工工资倍率（I ×0.8，II ×0.6）和商店价格倍率（II ×1.5，不含「这一眼」等豁免），**不**改变 21 点胜率（`fatigueAffectsWinRate` 已定为 false）。`accuracy_pp` 只用于 stock / audit 模拟。查错账实发按第 4.4 节比例公式，不再用「底薪 + 每处 × 正确处数、误标不扣底薪」。
 
 ### 6.6 失败判定时机
 
@@ -1725,6 +1839,8 @@ Demo 的「端详」或「验货」徽标是发现交互，**不扣提问点、�
 ### 6.7 食宿与疲惫（Demo 必做，不要砍）
 
 每日夜结算 −2 金（三天共 −6）。余额 ≥ 2 则正常扣并清零欠宿；< 2 则扣到 0、在月鉴事务所廊下过夜、连续欠宿 +1。某夜付清则次日恢复。连续第 3 夜及以后保持疲惫 II，不再叠加。是否过关只由 100 金线判定。
+
+Demo 里疲惫生效范围：工资倍率、商店价格倍率（破绽 8 金不加价）。**不**改变 21 点胜率（`fatigueAffectsWinRate` 已定为 false）。`accuracy_pp`（−10 / −20pp）只用于 stock / audit 模拟（预留 `applies_to`），不要用在 Demo 掷骰上，也不要扣 21 点 p。
 
 ### 6.8 设局反转与开匣（仅第一章正式版）
 
@@ -1754,11 +1870,17 @@ Vite + React + TS；读入 `game.json`；标题 / D1 交印回执（不占 AP，
 
 ### 第 2 步：查错账 + 食宿疲惫（约 0.5 天）
 
-`WorkGame` 用 `errorDefs` 出题（D1 三处同构错账，D2/D3 同类小洗售）。工资 `base + perSpot * 正确处数`，误标不得钱、不扣底薪。找对 2 / 3 处给 `d1Hints`，不发证据道具。廊下过夜与疲惫 I/II 生效。验收：标准档 D1 工资在 4–7 金。
+`WorkGame` 用 `errorDefs` 出题（D1 三处同构错账，D2/D3 同类小洗售）。勾选上限为错误行数 + 1，超出由 UI 禁止。实发 = `floor(满额 × max(0, 正确勾选 − 误标) ÷ 错误行数)`，默认 `falseMarkPenalty=1`（v0.3.8 发布前先用默认值）。找对 2 / 3 处给 `d1Hints`，不发证据道具。廊下过夜与疲惫 I/II 生效（工资倍率乘在满额上，不改 21 点胜率）。验收：标准档 D1 满额 7 金；全对无误标实发 7 金；有误标按公式减少，可为 0。
 
 ### 第 3 步：21 点独立判定 + 「这一眼」（约 1 天）
 
-Pixi 牌桌占位；按 `tableRules` 下注（最小注 1，标准上限 3/8/40，引导 50%/65% 仅推荐）；每把按 `winRate` 独立掷出输赢再配牌；日限额 5 把；D1 夜门口强制授予「这一眼」，先用后扣。读取 `newbieProtection.enabled` 与 `dealerTell.effect.winRateBonus` / `refundFirstLoss`，按配置生效，不要把建议值写死到逻辑里。验收：标准档、正常发挥、无破绽时，累计大量把数的胜率应逼近 80%（不要期望每一场都赢固定把数）；简单档无破绽应逼近 85%。若新客保护开启，D1/D2 本场首输退本金，抽样仍记为输。若破绽开启，本场每把 p 应再 +12pp（再 clip），且本场首输退本金（与新客保护不叠退）。建议加调试 overlay 显示本把 `rolled` / `actual` / 是否退本。
+Pixi 牌桌占位；按 `tableRules` 下注（最小注 1，标准上限 3/8/40，引导 50%/65% 仅推荐）；每把按 `winRate` 独立掷出输赢再配牌；日限额 5 把；D1 夜门口强制授予「这一眼」。读取 `newbieProtection.enabled` 与 `dealerTell.effect.winRateBonus` / `refundFirstLoss`，按配置生效，不要把建议值写死到逻辑里。`cancelSelection` 与 0 把离场不扣任何东西；「这一眼」只在启用且至少打完一把后扣 8 金。输牌必须程序生成并做分支校验（任何要/停分支都不能赢，最多打平）；牌谱池不得按明牌固定对应。发牌器不生成推荐打法下的平局；偏离后若打平则退本、算一把，不重发。发挥档只在 DEV 或 `?debug=1` 显示。
+
+验收：
+- 标准档、正常发挥、无破绽、跟推荐打时，累计大量把数的胜率应逼近 80%（不要期望每一场都赢固定把数）；简单档无破绽应逼近 85%。
+- 跑一个大样本的「反推荐打法」策略（该停硬要、该要却停），长期胜率 **≤ 配置 p**（修 BUG-02）。
+- 0 把离场：不扣 AP、不关当天赌场、不扣「这一眼」。
+- 若新客保护开启，D1/D2 本场首输退本金，抽样仍记为输。若破绽开启，本场每把 p 应再 +12pp（再 clip），且本场首输退本金（与新客保护不叠退）。建议加调试 overlay 显示本把 `rolled` / `actual` / 是否退本。
 
 ### 第 4 步：炒股、澜羽 logo、打磨（约 1 天）
 
@@ -1768,10 +1890,10 @@ Pixi K 线；金港公估、北矶航业单跳封顶；澜羽隐藏名 + 已定 
 
 ## 8. 剩余未决清单
 
-以下不是「待策划确认」。设局失败读档已拍板为不可读档；第一章真相已定为铜印加强版（已拍板）。按累计失败次数开放每日清晨档位的简易模式已废止，已从本清单移除。还剩下：
+以下不是「待策划确认」。设局失败读档已拍板为不可读档；第一章真相已定为铜印加强版（已拍板）；`fatigueAffectsWinRate` 已定为 false。按累计失败次数开放每日清晨档位的简易模式已废止，已从本清单移除。还剩下：
 
 1. **跨场隐性发挥识别** — 在独立判定模型下：每把只用当前配置的 `winRate`（正式游玩为正常发挥档；破绽开启时再加已配置的 `winRateBonus`），不要根据历史对局暗改胜率。新手 / 高手仅调试面板使用。若制作人要另做隐性识别，须另文拍板。
-2. **「瞎玩约 48%」** — 已无整场赢把数配额，因此也不把偏离后的场次胜率钉在约 48%。每把先按 `winRate` 独立掷出输赢再配牌；按推荐策略走完则本把等于掷出结果，偏离则按桌面真实比点结算。旧对照说明不是现行配额。
+2. **21 点牌谱与「看明牌对着打」** — **已定**（不再作为待决项）：每把胜负先按配置 p 独立抽取，再生成符合该结果的牌面并打散；看明牌对着打的额外收益上限是 **0pp**（长期胜率不得高于配置 p）。不要再把偏离后的场次胜率钉在约 48%；旧对照说明不是现行配额。按推荐策略走完则本把等于掷出结果，偏离则按桌面真实比点结算，但不得靠记死牌谱抬高长期胜率。
 3. **Demo 无证据商店时，100 金线是否扣占位费** — **待制作人拍板**。策划推荐：D3 夜食宿之后、判定之前，扣除 25 金「情报筹备」（E7+E5+E2+E3=8+3+8+6），不够扣到 0 再判定。不要用见证人路线的 11 金。若改回裸余额 ≥ 100，须在结果里注明「比正片大约宽松 25 金」。v0.3.7 未改此项。
 4. **整章重开 `chapter_restart`** — **暂定，待制作人确认**（`chapter_restart.status`、`pending.chapter_restart_from_day1_morning`）。建议值：允许从第 1 天清晨整章重开，已递出的信不保留，不算读档；单局内不能读档改写；不做简易模式。按此实现状态机，不得写成已拍板。
 5. **半引导开关 `halfGuideEnabled`** — **暂定，待制作人确认**（`confession_letter.status`、`semi_guidance.status`、`pending.semi_guidance` 均为「暂定，待制作人确认」）。推荐做成可配置，默认按半引导开启。只影响正式版。设局失败不可读档仍为已拍板。
@@ -1791,7 +1913,7 @@ Pixi K 线；金港公估、北矶航业单跳封顶；澜羽隐藏名 + 已定 
 | 余额线 | 100（`balance_line`），用途为异议担保 |
 | 天数 / AP | 3 天，每天 2 时段（`prep_days`, `slots_per_day`） |
 | 食宿 | −2 / 夜，共 −6 |
-| 疲惫 I / II | −10pp、工资 ×0.8；−20pp、工资 ×0.6、商店 ×1.5（不涨「这一眼」与 E5；正式版另排除麻婆处 E4 半份、麻婆处 F3） |
+| 疲惫 I / II | 工资 ×0.8 / ×0.6，商店 II ×1.5（不涨「这一眼」与 E5；正式版另排除麻婆处 E4 半份、麻婆处 F3）。`fatigueAffectsWinRate` 已定为 false。`accuracy_pp` −10/−20 只用于 stock/audit 模拟（预留 `applies_to`）。炒股 / 查错账正确率为 simOnly |
 | 21 点每天把数 / AP | 5 把、占 1 AP |
 | 21 点 80% 定义 | 标准+正常+推理后、不含破绽；每把独立胜率 80%（`blackjack.base_win_rate.正常`） |
 | 发挥基础胜率 | 新手 0.68 / 正常 0.80 / 高手 0.88 |
@@ -1806,9 +1928,10 @@ Pixi K 线；金港公估、北矶航业单跳封顶；澜羽隐藏名 + 已定 
 | 普通股单跳 | 简单 6%，标准/困难 10% |
 | 线索股单跳（发现后） | 15% / 25% / 35%，不设收益上限 |
 | 线索股符号序列 | `[1,-1,1,1,-1, 1,1,-1,1,1, 1,1,1,-1,1]` |
-| 发现澜羽后正确率 | 各技能档统一 0.90（`stock.clue_correct_rate_if_found`） |
-| 炒股判断正确率（未发现，正常发挥） | 简单 0.78、标准 0.70、困难 0.68 |
+| 发现澜羽后正确率（**simOnly**） | 各技能档统一 0.90（`stock.clue_correct_rate_if_found`）。Demo 由玩家看 K 线自选 |
+| 炒股判断正确率（未发现，正常发挥，**simOnly**） | 简单 0.78、标准 0.70、困难 0.68。Demo 不掷骰 |
 | 查错账处数 | 简单 `[2,2,2]`，标准 `[3,2,2]`，困难 `[3,3,3]` |
+| 查错账结算 | 实发 = floor(满额 × max(0, 正确勾选 − 误标) ÷ 错误行数)；默认 false_mark_penalty=1、max_marks=错误行数+1（待 params v0.3.8） |
 | 股票初价 | 金港公估 12，北矶航业 8，澜羽托运 10 |
 | 提问点（仅正式版） | D1/D2/D3 为 3/4/5，不结转（`question_points.budget_by_day`） |
 | 验货耗点（仅正式版） | 全章第一次 0，之后本人 1、委托 2（`inspection`） |

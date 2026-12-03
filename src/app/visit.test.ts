@@ -57,7 +57,18 @@ function zeroHand(id: ActionType): MiniGame {
               difficulty: config.difficulty,
               outcome: "complete",
               deltaCents: 0,
-              detail: { spots: 0, found: 0, falsePositives: 0, baseCents: 0, perSpotCents: 0, hints: [] },
+              detail: {
+                spots: 0,
+                found: 0,
+                falsePositives: 0,
+                maxMarks: 1,
+                falseMarkPenalty: 1,
+                fullCents: 0,
+                paidCents: 0,
+                baseCents: 0,
+                perSpotCents: 0,
+                hints: [],
+              },
             };
       onResult(result);
       return { stop() {} };
@@ -69,7 +80,7 @@ describe("zero-hand casino visit", () => {
   const configs = loadRaw();
 
   it("returns to the schedule without charging 这一眼 or spending the action", () => {
-    expect(configs.blackjack.zeroHandVisitCountsAsEntry).toBe(false);
+    expect(configs.blackjack.fatigueAffectsWinRate.enabled).toBe(false);
     const game = new GameController(configs, (id) => zeroHand(id), memoryStore());
     game.newGame(3);
     game.acknowledgeSealReceipt();
@@ -95,10 +106,38 @@ describe("zero-hand casino visit", () => {
     expect(game.snapshot.economy.ledger.some((entry) => entry.source === "item")).toBe(false);
   });
 
-  it("counts the visit when the config flag is turned on", () => {
-    const counted = structuredClone(configs);
-    counted.blackjack.zeroHandVisitCountsAsEntry = true;
-    const game = new GameController(counted, (id) => zeroHand(id), memoryStore());
+  it("counts a visit only after at least one hand, and then charges 这一眼", () => {
+    const game = new GameController(
+      configs,
+      (id) =>
+        id === "work"
+          ? zeroHand("work")
+          : {
+              id: "blackjack",
+              start(config, _host, onResult) {
+                onResult({
+                  gameId: "blackjack",
+                  difficulty: config.difficulty,
+                  outcome: "lose",
+                  deltaCents: -100,
+                  detail: {
+                    handsPlayed: 1,
+                    handsWon: 0,
+                    handsLost: 1,
+                    naturalBlackjacks: 0,
+                    tellUsed: true,
+                    winRate: 0.8,
+                    firstLossRefunded: false,
+                    refundTotalCents: 0,
+                    handLogs: [],
+                  },
+                  flags: { tellConsumed: true, earlyAbort: false, countedAsVisit: true },
+                });
+                return { stop() {} };
+              },
+            },
+      memoryStore(),
+    );
     game.newGame(3);
     game.acknowledgeSealReceipt();
     game.selectAction("work");
@@ -114,7 +153,7 @@ describe("zero-hand casino visit", () => {
     expect(game.snapshot.days[1].casinoHandsLeft).toBe(0);
     expect(tellItem(game.snapshot).usesLeft).toBe(0);
     expect(tellItem(game.snapshot).pendingChargeCents).toBe(0);
-    expect(game.snapshot.economy.goldCents).toBe(0);
+    expect(game.snapshot.economy.ledger.some((entry) => entry.source === "item")).toBe(true);
   });
 });
 

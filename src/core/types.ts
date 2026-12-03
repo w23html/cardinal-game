@@ -1,6 +1,6 @@
 /**
  * 玩法 Demo 核心类型与接口。
- * 与 /workspace/architecture/demo-architecture.md v0.7 第 3 节保持一致。
+ * 与 /workspace/architecture/demo-architecture.md v0.8.1 第 3 节保持一致。
  * 复制到仓库 src/core/types.ts 即可。
  *
  * 股票公司与发现条件属于 Demo 必做。
@@ -110,7 +110,7 @@ export interface MiniGameStartConfig {
   difficulty: Difficulty;
   day: DayIndex;
   slot: TimeSlot;
-  /** 正式游玩固定 'normal'（待制作人拍板，此为策划推荐）。调试面板可改 */
+  /** 正式环境固定 'normal'。新手/高手仅 import.meta.env.DEV 或 ?debug=1 时显示 */
   skillBand: SkillBand;
   goldCents: GoldCents;
   fatigueTier: 0 | 1 | 2;
@@ -196,7 +196,9 @@ export interface MiniGameResult {
   flags?: {
     clueDiscovered?: boolean;
     tellConsumed?: boolean;
+    /** 0 把 / 未开局离场：必须为 true，且 deltaCents=0、tellConsumed 不得为 true */
     earlyAbort?: boolean;
+    countedAsVisit?: boolean;      // 21 点：handsPlayed >= 1 才为 true
   };
 }
 
@@ -232,10 +234,46 @@ export interface StockResultDetail {
   discoveredThisVisit: boolean;
 }
 
+/** 查错账配置。falseMarkPenalty / maxMarks 将对应 params v0.3.8 的 audit.*；缺省用默认值。 */
+export interface WorkConfig {
+  /** 默认 1。对应即将发布的 audit.false_mark_penalty */
+  falseMarkPenalty?: number;
+  /** 勾选上限。缺省为该日错误行数 + 1。对应即将发布的 audit.max_marks */
+  maxMarks?: number;
+}
+
+export const WORK_FALSE_MARK_PENALTY_DEFAULT = 1 as const;
+
+export function resolveWorkMaxMarks(errorRows: number, configured?: number): number {
+  return configured ?? errorRows + 1;
+}
+
+/**
+ * 实发 = floor(满额 × max(0, 正确勾选数 − falseMarkPenalty × 误标数) ÷ 错误行总数)。
+ * 满额 =（底薪 + 每处奖励 × 错误行数）再乘疲惫工资倍率（到分）。
+ * v0.3.8 发布前使用默认 penalty=1。
+ */
+export function workPaidCents(opts: {
+  fullCents: GoldCents;
+  correctMarks: number;
+  falseMarks: number;
+  errorRows: number;
+  falseMarkPenalty?: number;
+}): GoldCents {
+  if (opts.errorRows <= 0) return 0;
+  const penalty = opts.falseMarkPenalty ?? WORK_FALSE_MARK_PENALTY_DEFAULT;
+  const score = Math.max(0, opts.correctMarks - penalty * opts.falseMarks);
+  return Math.floor((opts.fullCents * score) / opts.errorRows);
+}
+
 export interface WorkResultDetail {
-  spots: number;
-  found: number;
-  falsePositives: number;
+  spots: number;                   // 错误行总数
+  found: number;                   // 正确勾选数
+  falsePositives: number;          // 误标数
+  maxMarks: number;                // 勾选上限（默认 spots+1）
+  falseMarkPenalty: number;        // 默认 1
+  fullCents: GoldCents;            // 满额（含疲惫工资倍率）
+  paidCents: GoldCents;            // 实发，写入 MiniGameResult.deltaCents
   baseCents: GoldCents;
   perSpotCents: GoldCents;
   hints: string[];
@@ -252,8 +290,18 @@ export interface MiniGame {
 
 export interface FatigueState {
   streak: 0 | 1 | 2;
-  /** 0 = 无；1 = 疲惫 I（正确率 -10pp，工资 ×0.8）；2 = 疲惫 II（-20pp，工资 ×0.6） */
+  /** 0 = 无；1 = 疲惫 I（工资 ×0.8）；2 = 疲惫 II（工资 ×0.6，商店 ×1.5）。accuracy_pp 不进 21 点。 */
   tier: 0 | 1 | 2;
+}
+
+/**
+ * 疲惫正确率扣减（simOnly）。
+ * appliesTo 预留：下一版 params 将写 accuracy_pp.applies_to = ["stock","audit"]。
+ * 缺省时按只用于股票与查账模拟解释，不作用于 21 点。
+ */
+export interface FatigueAccuracyPp {
+  accuracyPp: -10 | -20;
+  appliesTo?: Array<"stock" | "audit">;
 }
 
 export interface Ending {
@@ -293,6 +341,8 @@ export type GameEvents = {
   "ap:consumed": { day: DayIndex; slot: TimeSlot; actionType: ActionType; remaining: number };
   "action:selected": { action: Action };
   "difficulty:selected": { actionType: ActionType; difficulty: Difficulty };
+  "selection:cancelled": { from: "difficulty" | "minigame_unplayed" };
+  "seal:acknowledged": { number: "三印·己巳·一七四" };
   "minigame:started": { config: MiniGameStartConfig };
   "minigame:finished": { result: MiniGameResult };
   "economy:changed": { entry: LedgerEntry };
@@ -313,9 +363,16 @@ export interface EventBus {
 export interface GameCommands {
   newGame(seed?: number): void;
   continueGame(): void;
+  /** D1 出门前交印回执确认，不占 AP。 */
+  acknowledgeSealReceipt(): void;
   selectAction(type: ActionType): void;
   selectDifficulty(difficulty: Difficulty): void;
-  useDealerTell(): void;           // 本场启用已授予的「这一眼」
+  /**
+   * 从难度页退回日程。不扣行动点、当天次数、金币，也不启用或扣「这一眼」。
+   * 已进入小游戏但 0 把 / 未开仓 / 未开始查账即离开，必须走同一实现（不算有效进一次）。
+   */
+  cancelSelection(): void;
+  useDealerTell(): void;           // 本场启用已授予的「这一眼」；0 把离场不得消耗或扣费
   acknowledgeSettlement(): void;
   retryFromDay1(): void;
 }
@@ -585,6 +642,7 @@ export function rollIndependentHand(
 }
 
 /** p = clip(skillBase + difficultyDelta + (tellActive ? winRateBonus : 0)) */
+/** p 不含疲惫。fatigueAffectsWinRate 已定为 false；accuracy_pp 只用于 stock/audit 模拟。 */
 export function computeBlackjackWinRate(opts: {
   skillBase: number;
   difficultyDelta: number;
@@ -593,6 +651,14 @@ export function computeBlackjackWinRate(opts: {
 }): number {
   const bonus = opts.tellActive ? opts.tellWinRateBonus : 0;
   return clipProb(opts.skillBase + opts.difficultyDelta + bonus);
+}
+
+/** 发挥档 UI：仅 Vite DEV 或 URL ?debug=1 时显示。正式界面隐藏，固定 normal。 */
+export function shouldShowDebugSkillBand(opts: {
+  viteDev: boolean;                // import.meta.env.DEV
+  urlSearch: string;
+}): boolean {
+  return opts.viteDev || new URLSearchParams(opts.urlSearch).get("debug") === "1";
 }
 
 /** 引导下注比例：余额不足 10 金 → 0.50，否则 0.65。仅推荐，不强制。 */

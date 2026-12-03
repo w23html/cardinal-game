@@ -18,8 +18,9 @@
   "allowDeposit": false,
   "allowPawn": false,
   "fatigue": {
-    "tier1": { "afterUnpaidNights": 1, "accuracyDelta": -0.1, "wageMul": 0.8, "shopMul": 1.0 },
-    "tier2": { "afterUnpaidNights": 2, "accuracyDelta": -0.2, "wageMul": 0.6, "shopMul": 1.5 },
+    "tier1": { "afterUnpaidNights": 1, "accuracyDelta": -0.1, "accuracyPp": -10, "appliesTo": ["stock", "audit"], "wageMul": 0.8, "shopMul": 1.0 },
+    "tier2": { "afterUnpaidNights": 2, "accuracyDelta": -0.2, "accuracyPp": -20, "appliesTo": ["stock", "audit"], "wageMul": 0.6, "shopMul": 1.5 },
+    "accuracyPpNote": "accuracy_pp 只用于 stock/audit 模拟。appliesTo 缺省时按 [stock, audit] 解释。不作用于 21 点。",
     "cap": 2
   },
   "shopMulAppliesTo": ["npc_pu_san", "npc_zhou_mian", "loc_telegraph", "npc_aivi"],

@@ -60,7 +60,7 @@ function emptyWork(configs: ReturnType<typeof loadRaw>): MiniGame {
       const rows = buildLedger(config.day, diff.spotsByDay[config.day - 1]);
       const score = scoreWork({
         rows,
-        selectedIds: new Set(),
+        selectedIds: new Set(rows.filter((row) => row.isError).map((row) => row.id)),
         day: config.day,
         baseGold: diff.base,
         perSpotGold: diff.perSpot,
@@ -68,8 +68,7 @@ function emptyWork(configs: ReturnType<typeof loadRaw>): MiniGame {
         wageMulTier1: configs.fatigue.tier1.wageMul,
         wageMulTier2: configs.fatigue.tier2.wageMul,
         fatigueWageMulApplies: configs.work.fatigueWageMulApplies,
-        payForFalsePositive: configs.work.misMark.payForThatSpot,
-        deductBaseOnFalsePositive: configs.work.misMark.deductBase,
+        falseMarkPenalty: configs.work.falseMarkPenalty,
         hintAt2: configs.work.d1Hints.hintAt2,
         hintAt3: configs.work.d1Hints.hintAt3,
       });
@@ -77,6 +76,10 @@ function emptyWork(configs: ReturnType<typeof loadRaw>): MiniGame {
         spots: score.spots,
         found: score.found,
         falsePositives: score.falsePositives,
+        maxMarks: score.maxMarks,
+        falseMarkPenalty: score.falseMarkPenalty,
+        fullCents: score.fullCents,
+        paidCents: score.paidCents,
         baseCents: score.baseCents,
         perSpotCents: score.perSpotCents,
         hints: score.hints,

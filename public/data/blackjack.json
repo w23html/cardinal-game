@@ -10,10 +10,16 @@
   "allowInsurance": false,
   "generatePush": false,
   "ignorePush": true,
-  "accidentalPush": "refund_and_redeal_same_outcome",
-  "pushRedealLimit": 8,
-  "zeroHandVisitCountsAsEntry": false,
-  "zeroHandVisitNote": "0 把离场是否占赌场入口与行动点：待架构确认。当前按不占实现（false）。改为 true 则 0 把也消耗入口、行动点和已启用的「这一眼」。",
+  "accidentalPush": "refund_count_as_hand_no_redeal",
+  "generatorMaxRetries": 50,
+  "loseHandValidation": "no_deviate_branch_can_win_push_allowed",
+  "winHandValidation": "recommended_play_wins",
+  "cardBookNotKeyedByUpcard": true,
+  "fatigueAffectsWinRate": {
+    "status": "decided",
+    "enabled": false,
+    "note": "已定：不把疲惫 accuracy_pp 计入 21 点实际胜率。accuracy_pp 只用于 stock/audit 模拟。"
+  },
   "skillBaseWinRate": { "novice": 0.68, "normal": 0.8, "expert": 0.88 },
   "difficulty": {
     "easy": { "winRateDelta": 0.05, "capMul": 0.7 },

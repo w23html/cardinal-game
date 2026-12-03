@@ -6,7 +6,8 @@
   "skillBaseAccuracy": { "novice": 0.58, "normal": 0.7, "expert": 0.82 },
   "clueCorrectRateIfFound": 0.9,
   "foundAccuracyRule": 0.9,
-  "foundAccuracyNote": "发现后各技能档统一用 stock.clue_correct_rate_if_found=0.90；已删除 skill.clue_stock_accuracy_bonus / floor。",
+  "simOnly": ["skillBaseAccuracy", "clueCorrectRateIfFound", "foundAccuracyRule", "difficulty.*.accuracyDelta", "difficulty.*.normalAccuracy"],
+  "foundAccuracyNote": "发现后各技能档统一用 stock.clue_correct_rate_if_found=0.90。以上正确率字段均为 simOnly：只约束策划模拟器与平衡验算。Demo 由玩家自己判断涨跌，代码不得用这些数字掷骰。",
   "difficulty": {
     "easy": {
       "normalTick": 0.06,

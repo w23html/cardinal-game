@@ -3,6 +3,7 @@ import { formatGold } from "../../core/economy/money";
 import { mulberry32 } from "../../core/rng";
 import type { BlackjackFile } from "../../data/schemas";
 import { mountBlackjackTable, type BlackjackTable } from "../../pixi/blackjackView";
+import { buildShoe } from "./dealControl";
 import { BlackjackSession } from "./session";
 
 export function createBlackjackGame(file: BlackjackFile): MiniGame {
@@ -13,8 +14,8 @@ export function createBlackjackGame(file: BlackjackFile): MiniGame {
       const drawText = host.dataset?.draw ?? "0";
       const seed = (Number(seedText) || 1) ^ ((Number(drawText) || 0) * 997);
       const session = new BlackjackSession(config, mulberry32(seed || 1), file.payout.naturalAmongWins, {
-        pushRedealLimit: file.pushRedealLimit,
         clip: file.clip,
+        deal: (rolled, natural, rng) => buildShoe(rolled, natural, rng, file.generatorMaxRetries),
       });
       let stopped = false;
       let delivered = false;

@@ -14,19 +14,19 @@ import {
   buildShoe,
   clampBetCents,
   clipToRange,
+  enumerateBranches,
   handNetCents,
-  handValue,
+  isValidLoseShoe,
   playShoe,
-  rankValue,
   rollHand,
   rollWithClip,
   settleMoney,
-  unfilteredShoe,
   type PlayingCard,
   type Policy,
   type Rank,
   type Shoe,
 } from "./dealControl";
+import { shouldShowDebugSkillBand } from "../../core/types";
 import { BlackjackSession } from "./session";
 
 const file = JSON.parse(
@@ -261,36 +261,26 @@ describe("blackjack independent hands", () => {
     expect(empty.handsPlayed).toBe(0);
   });
 
-  it("does not let a visible-card exploit beat the configured rate", () => {
-    const exploit: Policy = (player, up) => {
-      const total = handValue(player).total;
-      const upValue = rankValue(up.rank);
-      if (total === 17 && upValue === 10) return "hit";
-      if (total === 14 && upValue === 9) return "stand";
-      return advicePolicy(player, up);
-    };
-    const alwaysStand: Policy = () => "stand";
-    const hitTeen: Policy = (player, up) => {
-      const total = handValue(player).total;
-      if (total >= 12 && total <= 16) return "hit";
-      return advicePolicy(player, up);
-    };
+  it("keeps every strategy at or below p, and lose shoes have no winning branch", () => {
+    const anti: Policy = (player, up) => (advicePolicy(player, up) === "hit" ? "stand" : "hit");
     for (const [p, seed] of [
       [0.8, 7],
       [0.85, 11],
       [0.92, 3],
     ] as const) {
-      for (const policy of [exploit, alwaysStand, hitTeen]) {
-        const rate = samplePolicy(p, 8_000, seed, policy);
-        expect(rate).toBeLessThan(p + 0.03);
-      }
+      expect(samplePolicy(p, 4_000, seed, anti)).toBeLessThanOrEqual(p);
     }
-    const wins = visibleCounts("win", 1_200, 21);
-    const losses = visibleCounts("lose", 1_200, 22);
-    expect(wins.get("17v10") ?? 0).toBeGreaterThan(0);
-    expect(losses.get("17v10") ?? 0).toBeGreaterThan(0);
-    expect(wins.get("14v9") ?? 0).toBeGreaterThan(0);
-    expect(losses.get("14v9") ?? 0).toBeGreaterThan(0);
+    const rng = mulberry32(4);
+    for (let i = 0; i < 200; i++) {
+      const shoe = buildShoe("lose", false, rng, file.generatorMaxRetries);
+      expect(isValidLoseShoe(shoe)).toBe(true);
+      expect(enumerateBranches(shoe).has("win")).toBe(false);
+      expect(playShoe(shoe, advicePolicy).actual).toBe("lose");
+    }
+    for (let i = 0; i < 100; i++) {
+      const shoe = buildShoe("win", false, rng, file.generatorMaxRetries);
+      expect(playShoe(shoe, advicePolicy).actual).toBe("win");
+    }
   });
 
   it("reads the configured probability clip and rejects a non-finite bet", () => {
@@ -305,12 +295,12 @@ describe("blackjack independent hands", () => {
     expect(session.snapshot().handsDone).toBe(0);
   });
 
-  it("settles an in-progress hand on leave and redeals an accidental push", () => {
+  it("settles an in-progress hand on leave and counts a deviant push without redealing", () => {
     const loseShoe: Shoe = {
       player: [card("10"), card("7")],
-      dealerUp: card("10"),
-      dealerHole: card("9"),
-      rest: [card("2"), card("2"), card("2"), card("2")],
+      dealerUp: card("K"),
+      dealerHole: card("A"),
+      rest: [card("10"), card("10"), card("10"), card("10")],
     };
     const session = new BlackjackSession(startConfig({ winRate: 0.8, newbieProtectionApplies: false }), () => 0.99, 0.08, {
       deal: () => loseShoe,
@@ -322,42 +312,45 @@ describe("blackjack independent hands", () => {
     if (!("handsPlayed" in detail)) throw new Error("missing detail");
     expect(detail.handsPlayed).toBe(1);
     expect(detail.handLogs[0]?.actual).toBe("lose");
+    expect(left.flags?.countedAsVisit).toBe(true);
+    expect(left.flags?.earlyAbort).toBe(false);
     expect(left.deltaCents).toBe(-100);
 
     const pushShoe: Shoe = {
-      player: [card("10"), card("8")],
-      dealerUp: card("10"),
-      dealerHole: card("8"),
-      rest: [card("2"), card("2"), card("2"), card("2")],
+      player: [card("10"), card("7")],
+      dealerUp: card("K"),
+      dealerHole: card("A"),
+      rest: [card("4"), card("10"), card("10"), card("10")],
     };
     let deals = 0;
-    const redeal = new BlackjackSession(startConfig({ winRate: 0.8, newbieProtectionApplies: false }), () => 0.01, 0.08, {
-      pushRedealLimit: 2,
-      deal: (rolled) => {
+    const once = new BlackjackSession(startConfig({ winRate: 0.8, newbieProtectionApplies: false }), () => 0.99, 0.08, {
+      deal: () => {
         deals += 1;
-        if (deals < 3) return pushShoe;
-        return buildShoe(rolled, false, mulberry32(99));
+        return pushShoe;
       },
     });
-    redeal.placeBet(100);
-    let guard = 0;
-    while (redeal.snapshot().phase === "play" && guard < 6) {
-      redeal.followAdviceOnce();
-      guard += 1;
-    }
-    expect(deals).toBeGreaterThanOrEqual(2);
-    expect(redeal.snapshot().phase).toBe("reveal");
-    const settled = redeal.cashOut().detail;
-    if (!("handsPlayed" in settled)) throw new Error("missing detail");
-    expect(settled.handsPlayed).toBe(1);
-    expect(settled.handLogs[0]?.actual).not.toBe("push");
+    once.placeBet(100);
+    once.hit();
+    expect(deals).toBe(1);
+    expect(once.snapshot().phase).toBe("reveal");
+    const settled = once.cashOut();
+    const pushed = settled.detail;
+    if (!("handLogs" in pushed)) throw new Error("missing detail");
+    expect(pushed.handsPlayed).toBe(1);
+    expect(pushed.handLogs[0]?.actual).toBe("push");
+    expect(settled.deltaCents).toBe(0);
+    expect(settled.flags?.countedAsVisit).toBe(true);
+    expect(deals).toBe(1);
 
-    let pushes = 0;
-    const rng = mulberry32(5);
-    for (let i = 0; i < 2_000; i++) {
-      if (playShoe(unfilteredShoe(rng), advicePolicy).actual === "push") pushes += 1;
-    }
-    expect(pushes).toBeGreaterThan(0);
+    const idle = new BlackjackSession(startConfig({ winRate: 0.8, tellActive: true }), mulberry32(1), 0.08);
+    const aborted = idle.cashOut();
+    expect(aborted.flags?.earlyAbort).toBe(true);
+    expect(aborted.flags?.countedAsVisit).toBe(false);
+    expect(aborted.flags?.tellConsumed).toBe(false);
+
+    expect(shouldShowDebugSkillBand({ viteDev: false, urlSearch: "" })).toBe(false);
+    expect(shouldShowDebugSkillBand({ viteDev: false, urlSearch: "?debug=1" })).toBe(true);
+    expect(shouldShowDebugSkillBand({ viteDev: true, urlSearch: "" })).toBe(true);
   });
 });
 
@@ -371,15 +364,4 @@ function samplePolicy(p: number, n: number, seed: number, policy: Policy): numbe
     if (played.actual === "win") wins += 1;
   }
   return wins / n;
-}
-
-function visibleCounts(rolled: "win" | "lose", n: number, seed: number): Map<string, number> {
-  const rng = mulberry32(seed);
-  const counts = new Map<string, number>();
-  for (let i = 0; i < n; i++) {
-    const shoe = buildShoe(rolled, false, rng);
-    const key = `${handValue(shoe.player).total}v${rankValue(shoe.dealerUp.rank)}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return counts;
 }
