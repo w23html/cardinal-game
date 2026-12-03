@@ -1,0 +1,61 @@
+{
+  "source": "docs/params_v0.3.7.json",
+  "sessionModel": "per_hand_independent_bernoulli",
+  "winRateDefinition": "标准难度、正常发挥、推理后、不含荷官破绽，已定为每把胜率 80%。每把独立随机抽样（win = rng.random() < p），不预先决定一场赢几把，不用伪随机序列。",
+  "payout": { "win": 1.0, "naturalBlackjack": 1.5, "naturalAmongWins": 0.08, "push": 0 },
+  "maxHandsPerDay": 5,
+  "apCost": 1,
+  "allowDouble": false,
+  "allowSplit": false,
+  "allowInsurance": false,
+  "generatePush": false,
+  "ignorePush": true,
+  "accidentalPush": "refund_and_redeal_same_outcome",
+  "skillBaseWinRate": { "novice": 0.68, "normal": 0.8, "expert": 0.88 },
+  "difficulty": {
+    "easy": { "winRateDelta": 0.05, "capMul": 0.7 },
+    "standard": { "winRateDelta": 0.0, "capMul": 1.0 },
+    "hard": { "winRateDelta": -0.02, "capMul": 1.5 }
+  },
+  "winRate": {
+    "novice": { "easy": 0.73, "standard": 0.68, "hard": 0.66 },
+    "normal": { "easy": 0.85, "standard": 0.8, "hard": 0.78 },
+    "expert": { "easy": 0.93, "standard": 0.88, "hard": 0.86 }
+  },
+  "clip": [0.05, 0.97],
+  "tableRules": {
+    "minBet": 1,
+    "standardBetCapByDay": [3, 8, 40],
+    "betCapEffectiveByDiff": {
+      "easy": [2, 6, 28],
+      "standard": [3, 8, 40],
+      "hard": [4, 12, 60]
+    },
+    "guidedBetFraction": [
+      { "goldBelow": 10, "fraction": 0.5 },
+      { "goldBelow": null, "fraction": 0.65 }
+    ],
+    "guidedBetNote": "界面推荐，不强制；模拟玩家照推荐下注",
+    "newbieProtection": {
+      "status": "pending_producer_confirm",
+      "note": "待制作人确认。以下为 params v0.3.6 建议值，不是已拍板定值。关闭 enabled 则不退本金。对应 blackjack.table_rules.newbie_protection。",
+      "enabled": true,
+      "days": [1, 2],
+      "rule": "每场第一次输的那把退回本金",
+      "changesSampling": false
+    }
+  },
+  "dealerTellEffect": {
+    "status": "pending_producer_confirm",
+    "note": "待制作人确认。以下为 params v0.3.6 建议值（dealer_tell.win_rate_bonus_pp = 12，refund_first_loss = true）。winRateBonus 取 0 视为关闭加成；refundFirstLoss 为 false 则破绽不退本场首输。",
+    "winRateBonus": 0.12,
+    "refundFirstLoss": true
+  },
+  "livePlay": {
+    "liveSkillBand": "normal",
+    "noviceExpertAreDebugOnly": true,
+    "hiddenCrossSessionSkillDetect": false,
+    "followAdviceEqualsRolled": true,
+    "deviateUsesRealCompare": true
+  }
+}

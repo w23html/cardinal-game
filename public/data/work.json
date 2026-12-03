@@ -1,0 +1,56 @@
+{
+  "source": "docs/params_v0.3.7.json",
+  "skillBaseAccuracy": { "novice": 0.55, "normal": 0.7, "expert": 0.85 },
+  "demoGrantsEvidenceItems": false,
+  "misMark": { "payForThatSpot": false, "deductBase": false },
+  "payout": "base + perSpot * 正确找出的错处数",
+  "fatigueWageMulApplies": true,
+  "difficulty": {
+    "easy": {
+      "base": 5,
+      "perSpot": 1,
+      "accuracyDelta": 0.15,
+      "spotsByDay": [2, 2, 2],
+      "accuracy": { "novice": 0.7, "normal": 0.85, "expert": 0.97 },
+      "expected": { "novice": 6.4, "normal": 6.7, "expert": 6.9 },
+      "range": [5, 7]
+    },
+    "standard": {
+      "base": 4,
+      "perSpot": 1,
+      "accuracyDelta": 0.0,
+      "spotsByDay": [3, 2, 2],
+      "accuracy": { "novice": 0.55, "normal": 0.7, "expert": 0.85 },
+      "expectedByDay": {
+        "1": { "novice": 5.7, "normal": 6.1, "expert": 6.5 },
+        "2": { "novice": 5.1, "normal": 5.4, "expert": 5.7 },
+        "3": { "novice": 5.1, "normal": 5.4, "expert": 5.7 }
+      },
+      "rangeD1": [4, 7],
+      "rangeD2D3": [4, 6]
+    },
+    "hard": {
+      "base": 2,
+      "perSpot": 2,
+      "accuracyDelta": -0.15,
+      "spotsByDay": [3, 3, 3],
+      "accuracy": { "novice": 0.4, "normal": 0.55, "expert": 0.7 },
+      "expected": { "novice": 4.4, "normal": 5.3, "expert": 6.2 },
+      "range": [2, 8]
+    }
+  },
+  "errorDefs": {
+    "d1": [
+      { "id": "predated_sale", "text": "「家属卖家」货款日期写在拍卖之前" },
+      { "id": "fee_unpaid_but_outflow", "text": "手续费栏写未付，出金已经发生", "grants": "E1a" },
+      { "id": "label_vs_escrow_path", "text": "付款人标签写「卖家代理人」，路径经过三印行托管户", "grants": "E1" }
+    ],
+    "d2d3": "同类小洗售，强化「标签不是路径」，不再重复发放 E1"
+  },
+  "d1Hints": {
+    "grantHintAt": 2,
+    "hintAt2": "佣金那一页，总像不想被人看见。",
+    "grantFullHintAt": 3,
+    "hintAt3": "底单上还有一条经过托管户的路径。（正片此处发放完整 E1。）"
+  }
+}

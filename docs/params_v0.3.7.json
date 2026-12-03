@@ -1,0 +1,828 @@
+{
+ "version": "v0.3.7",
+ "notes": "v0.3.7 对齐剧情提案 v0.4.1。第一章真相已定为铜印加强版（经 Cardinal 转达），即 v0.4.1 方案一正文，没有另外的版本。加强点：开匣两层翻；梅里克当众读号入簿、罗兰·奎停笔、褚鉴「编号在册」，幻月慢一拍才认出；准备日先拍有真印的小拍演示「真印+成交＝官方事实」；D1 交印回执「三印·己巳·一七四」与 D2 缴回册伏笔转为正式；设局教学（E5 花絮+呈信前幻月点明留一句他必须纠正的错话）；三种失败结局只露印号一角。设局失败直接进失败结局，单局内不能读档、不能改信（已拍板）。失败后整章重开：允许从第 1 天清晨整章重开，已递出的信不保留，不算读档；不做简易模式。标「暂定，待制作人确认」。新客保本、破绽 +12pp、忏悔信半引导：按策划推荐方案继续，一律标「暂定，待制作人确认」。若否决前两项需重跑（无保本 43.8%，纯随机 48.5%）。经济数字同 v0.3.6，不重跑。开户押金、典当、借贷仍为已定：不做。剧情将出 v0.4.2（仅定稿收尾、结构不变），不必等。",
+ "chapter": {
+  "prep_days": 3,
+  "slots_per_day": 2,
+  "auction_day": 4,
+  "start_gold": 3,
+  "balance_line": 100,
+  "balance_line_includes_evidence": true,
+  "balance_line_use": "异议担保"
+ },
+ "removed_systems": {
+  "account_deposit": {
+   "enabled": false,
+   "amount": 0,
+   "status": "已定：不做"
+  },
+  "pawn": {
+   "enabled": false,
+   "status": "已定：不做"
+  },
+  "loan": {
+   "enabled": false,
+   "status": "已定：不做"
+  }
+ },
+ "lodging": {
+  "nightly_cost": 2,
+  "nights": 3,
+  "total": -6,
+  "cannot_pay": {
+   "gold_floor": 0,
+   "sleep_in_corridor": true,
+   "not_instant_game_over": true,
+   "fatigue_I": {
+    "after_unpaid_nights": 1,
+    "accuracy_pp": -10,
+    "work_wage_mul": 0.8,
+    "shop_price_mul": 1.0
+   },
+   "fatigue_II": {
+    "after_unpaid_nights": 2,
+    "accuracy_pp": -20,
+    "work_wage_mul": 0.6,
+    "shop_price_mul": 1.5,
+    "shop_price_ceil_to": 1,
+    "e5_newsstand_no_increase": true,
+    "price_exempt": [
+     "E5 报摊 3 金",
+     "E4_half 麻婆处 5 金",
+     "F3 在麻婆处购买 6 金"
+    ],
+    "price_exempt_note": "麻婆不收倒霉税（剧情 v0.3.2）。F3 若在艾薇处买仍 ×1.5。"
+   },
+   "cap_at_fatigue_II": true,
+   "reset_when_paid": true,
+   "penalty_clears_next_morning_after_pay": true
+  }
+ },
+ "blackjack": {
+  "max_hands_per_day": 5,
+  "uses_action_point": true,
+  "win_payout": 1.0,
+  "natural_payout": 1.5,
+  "natural_rate_among_wins": 0.08,
+  "base_win_rate": {
+   "新手": 0.68,
+   "正常": 0.8,
+   "高手": 0.88
+  },
+  "ignore_push": true,
+  "win_rate_definition": "标准难度、正常发挥、推理后、不含荷官破绽，已定为每把胜率 80%。每把独立随机抽样（win = rng.random() < p），不预先决定一场赢几把，不用伪随机序列。",
+  "session_model": "per_hand_independent_bernoulli",
+  "table_rules": {
+   "min_bet": 1,
+   "standard_bet_cap_by_day": [
+    3,
+    8,
+    40
+   ],
+   "bet_cap_effective_by_diff": {
+    "简单": [
+     2,
+     6,
+     28
+    ],
+    "标准": [
+     3,
+     8,
+     40
+    ],
+    "困难": [
+     4,
+     12,
+     60
+    ]
+   },
+   "guided_bet_fraction": [
+    {
+     "gold_below": 10,
+     "fraction": 0.5
+    },
+    {
+     "gold_below": null,
+     "fraction": 0.65
+    }
+   ],
+   "guided_bet_note": "界面推荐，不强制；模拟玩家照推荐下注",
+   "newbie_protection": {
+    "days": [
+     1,
+     2
+    ],
+    "rule": "每场第一次输的那把退回本金",
+    "changes_sampling": false,
+    "note": "可见桌面规则，不影响每把抽样",
+    "status": "暂定，待制作人确认",
+    "if_rejected": "需重跑。对照（基准市场·未发现·有破绽·标准·正常）：无保本（方案A）失败率 43.8%；纯随机不处理（S0）48.5%；现行方案D 20.9%。"
+   }
+  }
+ },
+ "dealer_tell": {
+  "must_get_mainline": true,
+  "acquire_node": "D1夜赌场门口必经事件",
+  "npc": "沈秋",
+  "price": 8,
+  "pay_rule": "先用后扣",
+  "uses": 1,
+  "uses_action_point": false,
+  "effect": "本场每把胜率 +12pp，且本场第一次输的那把退回本金。每把仍独立抽样。",
+  "recommended_use": "D3夜（日上限最高的那场）",
+  "if_cannot_pay": "先用，结束后扣到0为止；不挡主线",
+  "skip_if_never_pass_casino_door": true,
+  "win_rate_bonus_pp": 12,
+  "refund_first_loss": true,
+  "win_rate_bonus_pp_status": "暂定，待制作人确认",
+  "status_note": "win_rate_bonus_pp 与 newbie_protection 均待制作人确认。若否决需重跑，对照见 blackjack.table_rules.newbie_protection.if_rejected。"
+ },
+ "stock": {
+  "ticks_per_visit": 5,
+  "position_caps": [
+   8,
+   25,
+   50
+  ],
+  "normal_tick_max": 0.1,
+  "normal_tick_by_diff": {
+   "简单": 0.06,
+   "标准": 0.1,
+   "困难": 0.1
+  },
+  "clue_tick_by_diff": {
+   "简单": 0.15,
+   "标准": 0.25,
+   "困难": 0.35
+  },
+  "clue_found_no_profit_cap": true,
+  "clue_default_found_at_action_index": 2,
+  "clue_correct_rate_if_found": 0.9,
+  "hidden_kline_in_logo": true,
+  "clue_company": {
+   "name": "澜羽托运",
+   "business": "奥瑞港仓储托运行，表面承接码头散货与精密器材",
+   "logo": "三枚叠放蜡封压在羽形剪影上；羽瓣锯齿即 K 线（五片羽对应当日或近一轮的 5 跳）",
+   "logo_name_hidden_until_found": true,
+   "no_profit_cap_after_found": true,
+   "discovery": {
+    "earliest": "D2_day",
+    "d1": "无名黄铜徽标牌已挂在行情板边，只能看见。选择「端详」或「验货」也只会感到「羽纹像行情，但今天还对不上可交易的名字」，不能完成发现，不能按大波动交易",
+    "any_one_of": [
+     {
+      "id": 1,
+      "how": "第 2 天白天起，对无名黄铜牌选择「端详」或「验货」，认出羽纹是行情，才算发现",
+      "note": "D1 端详或验货不算发现。最早 D2 白天。"
+     },
+     {
+      "id": 2,
+      "how": "用 E1 或 E1a 底单上的蜡封戳/户名缩写与徽标对纹样，再到交易所对上"
+     },
+     {
+      "id": 3,
+      "how": "听到交易所书记或艾薇说「羽纹看着是饰，有人当行情读」",
+      "optional_hook": "D2夜廊下碎屑「走澜羽的仓」可回头来看牌子"
+     }
+    ],
+    "sim_found_at_action_index": 2,
+    "sim_found_at_meaning": "0-based；市场路线第 3 个行动=D2 白天一开始即已发现（最早时点）。未发现路线 found_at=99。与剧情 v0.3.2「最早 D2 白天；D1 端详/验货不算发现」一致。"
+   }
+  },
+  "normal_companies": [
+   {
+    "name": "金港公估",
+    "tick_max": 0.1,
+    "logo": "天平：一侧金币、一侧蜡封，无隐藏 K 线"
+   },
+   {
+    "name": "北矶航业",
+    "tick_max": 0.1,
+    "logo": "灯塔与船首，无隐藏 K 线"
+   }
+  ],
+  "clue_name": "澜羽托运"
+ },
+ "work": {
+  "discouraged": true,
+  "pay": {
+   "简单": {
+    "base": 5,
+    "per_found": 1,
+    "errors_by_day": [
+     2,
+     2,
+     2
+    ],
+    "accuracy_delta": 0.15
+   },
+   "标准": {
+    "base": 4,
+    "per_found": 1,
+    "errors_by_day": [
+     3,
+     2,
+     2
+    ],
+    "accuracy_delta": 0.0
+   },
+   "困难": {
+    "base": 2,
+    "per_found": 2,
+    "errors_by_day": [
+     3,
+     3,
+     3
+    ],
+    "accuracy_delta": -0.15
+   }
+  },
+  "d3_same_as_d2": true,
+  "note": "D3 errors 与 D2 一致：简单2、标准2、困难3（errors_by_day 第3项）。制作人不鼓励打工，最低保障不提高。"
+ },
+ "difficulty": {
+  "tiers": [
+   "简单",
+   "标准",
+   "困难"
+  ],
+  "chosen_before_minigame": true,
+  "blackjack_win_rate_delta": {
+   "简单": 0.05,
+   "标准": 0.0,
+   "困难": -0.02
+  },
+  "hand_cap_multiplier": {
+   "简单": 0.7,
+   "标准": 1.0,
+   "困难": 1.5
+  },
+  "stock_accuracy_delta": {
+   "简单": 0.08,
+   "标准": 0.0,
+   "困难": -0.02
+  },
+  "tradeoff_note": "越难：更高收益上限（单注上限更高）、更高风险；困难过线率低于标准属正常。简单：胜率+5pp、上限×0.7，更稳但均值更低。",
+  "comparison_baseline_market_unfound_tell_normal": {
+   "简单": {
+    "bet_caps": [
+     2,
+     6,
+     28
+    ],
+    "win_rate": 0.85,
+    "mean_gold": 133.3,
+    "fail_pct": 12.0,
+    "mean_gold_if_clue_found": 169.2,
+    "fail_pct_if_clue_found": 4.8
+   },
+   "标准": {
+    "bet_caps": [
+     3,
+     8,
+     40
+    ],
+    "win_rate": 0.8,
+    "mean_gold": 162.1,
+    "fail_pct": 20.9,
+    "mean_gold_if_clue_found": 253.1,
+    "fail_pct_if_clue_found": 8.0
+   },
+   "困难": {
+    "bet_caps": [
+     4,
+     12,
+     60
+    ],
+    "win_rate": 0.78,
+    "mean_gold": 209.1,
+    "fail_pct": 25.8,
+    "mean_gold_if_clue_found": 388.4,
+    "fail_pct_if_clue_found": 9.2
+   }
+  }
+ },
+ "skill": {
+  "tiers": [
+   "新手",
+   "正常",
+   "高手"
+  ],
+  "blackjack": {
+   "新手": 0.68,
+   "正常": 0.8,
+   "高手": 0.88
+  },
+  "stock": {
+   "新手": 0.58,
+   "正常": 0.7,
+   "高手": 0.82
+  },
+  "work": {
+   "新手": 0.55,
+   "正常": 0.7,
+   "高手": 0.85
+  },
+  "clue_stock_accuracy_note": "发现线索股后各技能档统一用 stock.clue_correct_rate_if_found=0.90"
+ },
+ "evidence_prices": {
+  "E1a": 0,
+  "E1": 0,
+  "E1_upgrade": 6,
+  "E7": 8,
+  "E2": 8,
+  "E3": 6,
+  "E3_with_Baobo": 0,
+  "E4": 0,
+  "E4_half": 5,
+  "E5": 3,
+  "E6": 0,
+  "E8": 15,
+  "E9": 8,
+  "F1": 12,
+  "F2": 0,
+  "F3": 6,
+  "F1_displayed_credibility": 0.9,
+  "F3_displayed_credibility": 0.7,
+  "F1_name": "№7 内定买家名单",
+  "F3_name": "遇难者家属委托书",
+  "E4_half_name": "软底靴传闻",
+  "E1_direct_without_E1a": 10,
+  "E1_direct_note": "无 E1a 可向周冕直购完整 E1 10 金（E7 价 8 + 2，含托管户路径）；有 E1a 补买 6 金。非三证必需。TC-EVD-014。"
+ },
+ "optional_spend": {
+  "coffee": 3,
+  "ktv": 10,
+  "coffee_slot": "D1夜",
+  "ktv_slot": "D3夜",
+  "note": "以日程表为准：咖啡厅 D1 夜，KTV D3 夜。"
+ },
+ "clip_probability": {
+  "min": 0.05,
+  "max": 0.97
+ },
+ "simulation": {
+  "n": 20000,
+  "seed": 7,
+  "engine": "sim_v036.py",
+  "runner": "run_v036.py",
+  "results": "v036_results.json",
+  "recommended_scheme": "D",
+  "v037_rerun": false,
+  "v037_rerun_reason": "经济数字同 v0.3.6。交印回执不占 AP、不扣金；甲/乙/丙与呈信前界面不改 21 点或价格。模拟仍只覆盖结局甲。"
+ },
+ "office": {
+  "name": "月鉴事务所",
+  "formal_name": "月鉴事务所",
+  "rename_note": "事务所正式名一律使用月鉴事务所（含回所、开所表述）。"
+ },
+ "confession_letter": {
+  "status": "暂定，待制作人确认",
+  "structure": "第 1–3 句为真，第 4 句是主张（开匣杠杆），第 5、第 6 句是故意写错的。",
+  "semi_guidance": {
+   "positions_locked": true,
+   "cannot_delete": true,
+   "cannot_reorder": true,
+   "candidates_per_sentence": "2-3",
+   "pick_one_per_sentence": true,
+   "status": "暂定，待制作人确认",
+   "rule": "六句位置写死，不能删句、不能调换。每一句从 2–3 个候选里挑一句。有/无 E9 各显示一套候选，每套只一条推荐，第 5、第 6 句都如此。推荐项随已有证据切换措辞，但不把六句改成自由填写。",
+   "display": "有 E9 与无 E9 各显示一套候选；每套 2–3 条、只一条推荐，不同时列出两套。第 5、第 6 句都如此。"
+  },
+  "sentences": [
+   {
+    "n": 1,
+    "role": "真",
+    "recommended": "这场拍卖不是遇难者家属在变卖遗物：货款与手续费，早在开槌前就由三印行托管户预付完毕。",
+    "proof": [
+     "E1",
+     "E7"
+    ],
+    "note": "E1a 可支撑「不缺钱」，看不到托管户字样",
+    "other_candidates": [
+     "家属确实因缺钱才拿出这只匣子。（复述 H0）",
+     "手续费是艾薇个人垫付的。"
+    ]
+   },
+   {
+    "n": 2,
+    "role": "真",
+    "recommended": "匣上真印的封存日，是灰雀号沉没之后的第四天。所谓「沉没的真相」，是事后才被封进来源链的。",
+    "proof": [
+     "E2"
+    ],
+    "other_candidates": [
+     "匣内是沉船当晚写成的目击记录。",
+     "真印足以证明匣中内容为真。"
+    ]
+   },
+   {
+    "n": 3,
+    "role": "真",
+    "recommended": "那一夜登船的是十三人，公开名单只有十二人；从三号舱运走的货物，登记为「评级器材」。",
+    "proof": [
+     "E3",
+     "E4"
+    ],
+    "not_proof": [
+     "E4半"
+    ],
+    "other_candidates": [
+     "登船的就是讣告上的十二人，没有第十三人。",
+     "三号舱运走的是遇难者家属的私人行李。"
+    ]
+   },
+   {
+    "n": 4,
+    "role": "主张，开匣杠杆",
+    "lever_candidate": "匣中那份文字的作者，是你本人，议员厄文·黑尔。",
+    "proof": [],
+    "note": "候选里只有杠杆这一句会迫使他为否认「我是作者」而要求开匣。没选中则黑尔不要求开匣，等于漏掉第 4 句杠杆，设局失败。没有卡能证明这句为真。玩家此时仍应相信杠杆那句为真。",
+    "other_candidates": [
+     "匣中那份文字的作者是艾薇，她按你的授意撰写。",
+     "匣中是遇难者家属的自述，你只是买方。"
+    ]
+   },
+   {
+    "n": 5,
+    "role": "故意错",
+    "error_in": "人在码头（不是钟点）",
+    "recommended_with_E9": "沉船当晚凌晨 2:10，你人在码头，亲自指挥三号舱那批货离港。",
+    "recommended_without_E9": "沉船那一夜，你人在码头，亲自指挥三号舱那批货离港。",
+    "time_2_10_source": "仅 E9。E5 附页不印 2:10。",
+    "corrected_by": "黑尔出示或引用 E5 旧报附页：沉船那一夜通宵特别会议的签到记录（入席、在场、散席可查）",
+    "supporting": [
+     "E6（谭叔酒后说东家那一夜不在码头）"
+    ],
+    "other_candidates": [
+     "沉船那一夜，你人在裁定席，全程未离开。（这是真的，他不必纠正，习惯不被点燃。）",
+     "那一夜的公务行程根本没有留下记录。"
+    ],
+    "display": "有/无 E9 各显示一套候选，每套 2–3 条、只一条推荐。"
+   },
+   {
+    "n": 6,
+    "role": "故意错",
+    "error_in": "代笔",
+    "corrected_by_primary": "E5 或 E6 谭叔牢骚。黑尔纠正「我的字从不让人代笔。」",
+    "corrected_by_backup_E6": "谭叔酒后牢骚：「东家的字从来都是自己写，改起来没完，谁代笔他发怒。」可与 E5 并列作为纠正依据。",
+    "e6_supports": "只撑亲笔习惯，不能替代 E5 与 E9 的字迹对照，也不单独解锁 Q12",
+    "other_candidates": [
+     "凡是要留下你名字的字，你向来亲自过目、亲手写。（这是真习惯，他点头，不纠正。）",
+     "你把所有文书都交给律师代签，自己从不动笔。"
+    ],
+    "recommended_with_E9": "那封凌晨发出的指令电报，是按你的意思、由秘书代笔，你事后只在副本上画了押。",
+    "recommended_without_E9": "匣中那份证词，是你口述、由秘书代笔，你只在副本上画了押。",
+    "without_E9_note": "拍卖目录已告知匣里有证词",
+    "hale_correction": "我的字从不让人代笔。"
+   }
+  ],
+  "perfect_reversal": {
+   "must": [
+    "三证",
+    "完整 E1 或已问过 Q9",
+    "对照过 E9 与 E5，或已问过 Q12"
+   ],
+   "optional": [
+    "E8",
+    "已问过 Q10"
+   ],
+   "effect": "开匣后能立刻读出：印是幻月的、钱经过三印行、黑尔是脸不是作者。印面编号开匣即见，不另作条件。缺必须项之一则最多算部分反转。"
+  },
+  "partial_reversal": "只齐三证。开匣仍见到铜印，信息够进入第二章，理解较粗。",
+  "trap_fail_if": [
+   "三证不齐",
+   "第 4 句没选中杠杆那句（他不要求开匣）",
+   "第 5、第 6 句都没选中那句他能当场纠正的故意错句（习惯不被触发，信被驳回或走不到开匣）"
+  ],
+  "trap_fail_consequence": "按剧情 v0.4.1：三证不齐走结局乙；没选中杠杆句，或第 5、第 6 句都没选故意错句（含都选属实句）走结局丙。100 币没收。不可读档，不能改信，直接进入失败结局，不带入第二章（已拍板）。都只露印号一角，不说破是谁的印。",
+  "flow_complete_if": "选中第 4 句杠杆，且第 5、第 6 句至少中一句可当场纠正的故意错句。流程：纠正→触发习惯→纠正归属→要求开匣。",
+  "rating_unaffected_by_how_many_errors": true,
+  "both_errors_hit_extra_line": "这些字里不该出现一个被写错的我——更不该出现一个不是我的作者。",
+  "pre_box_hint": {
+   "threshold": "（完整 E1 或已问 Q9）+（对照 E9 与 E5 或已问 Q12）+ 已问 Q10",
+   "e8_in_threshold": false,
+   "intentionally_stricter_than_perfect": true,
+   "line": "你可能瞄错了人。",
+   "not_forced_B": true,
+   "reason": "比完美反转更严是有意的：只奖励已经看到 B 那条缝的人。没有收齐也不扣信息。"
+  },
+  "trap_fail_no_save_load": true,
+  "pre_letter_ui": {
+   "when": "缴 100 之后、进入逐句选择之前",
+   "risk_prompt": "信一旦递出，再无改口。担保不会因为你改主意而退回。",
+   "risk_prompt_by": "梅里克按章程宣读，并在确认栏再出示一次",
+   "if_asked_Q7": "把 Q7 的回答再亮一次",
+   "if_read_E5_or_heard_E6": "由幻月在确认栏提起旧报或酒后那句习性",
+   "huan_yue_line": "他听不得记录里关于自己的错话。要让他开口，就得留下一句他必须出面纠正的错。句句都写得属实，他只需点头，匣不必开。",
+   "both_factual_on_5_and_6": "走结局丙",
+   "teaching_must_not": "不得把推荐项标成正确答案，也不得在准备日说破匣中是什么"
+  },
+  "trap_fail_endings": {
+   "jia": {
+    "name": "结局甲",
+    "trigger": "凑不满 100，无法缴异议担保",
+    "closing": "真相的价钱被人付过了。不是你。",
+    "shows": "只露印号一角，不说破"
+   },
+   "yi": {
+    "name": "结局乙",
+    "trigger": "缴了担保但三证不齐，异议不被受理或当场被驳回",
+    "closing": "你付了发言的价钱，却没有买到发言的资格。",
+    "shows": "只露印号一角，不说破"
+   },
+   "bing": {
+    "name": "结局丙",
+    "trigger": "没选中杠杆句，或第 5、6 句都没选故意错句（含都选属实句）",
+    "closing": "你把话说到他面前了。可记录里不会留下他的改口。",
+    "shows": "只露印号一角，不说破"
+   }
+  }
+ },
+ "aligned_story": "剧情提案 v0.4.1（铜印加强版已由 Cardinal 转达定为第一章真相；v0.4.2 仅定稿收尾、结构不变，不必等）",
+ "evidence_notes": {
+  "E5": {
+   "newsstand_mandatory": false,
+   "price": 3,
+   "uses_action_point": false,
+   "appendix": "沉船那一夜通宵特别会议的签到记录（入席、在场、散席可查），可供当场出示，是第 5 句的不在场证明",
+   "appendix_prints_2_10": false,
+   "also": "正文报道裁定席全勤、纠错习性；右手公开签名可对 E9",
+   "anecdote": "记录员把「通宵在席」写成「中途离席」，他当场打断，命人划改、当众重读入簿，补了一句「记录里的我，一个字都不能错」。",
+   "anecdote_read_as": "准备日可见的习性场面，应读成他很在意自己的公开记录、可被逼到台前说话；不指向匣中是什么，也不指出信里该选哪一句。",
+   "newsstand_still_not_mandatory": true
+  },
+  "E6": {
+   "sentence_5_support": "辅证第 5 句（那一夜东家不在码头）",
+   "sentence_6_backup_quote": "东家的字从来都是自己写，改起来没完，谁代笔他发怒。",
+   "can_write_sentence_6_alone": true,
+   "supports_handwriting_habit_only": true,
+   "cannot_replace_E5_E9_comparison": true,
+   "cannot_unlock_Q12_alone": true,
+   "hale_correction_supports": "我的字从不让人代笔。"
+  },
+  "E9": {
+   "exclusive_info": [
+    "凌晨 2:10",
+    "第 6 句有 E9 时写「那封凌晨发出的指令电报」"
+   ],
+   "q12_requires": "E9 + E5 字迹对照"
+  }
+ },
+ "roland_kui": {
+  "line": "印模在所内被调用过",
+  "prerequisite": "须先买下 E2，或正在褚鉴窗口办理 E2 时，选择「追问封存手续」（可用验货）",
+  "no_e2_no_line": true,
+  "auction_night": "第 4 天夜里他在拍卖场记录，但不再重复这句，除非玩家已经听过"
+ },
+ "charter_exception": {
+  "normal": "开匣即毁封，毁封即毁真，故验货不得开匣",
+  "only_public_opening": "缴与起拍价等额的担保、提出合规异议、当众对质，是章程里唯一能当众开匣的窗口"
+ },
+ "question_points": {
+  "budget_by_day": [
+   3,
+   4,
+   5
+  ],
+  "total": 12,
+  "carry_over": false,
+  "cost_per_question": 1,
+  "key_questions_must_fit": [
+   "Q9",
+   "Q10",
+   "Q11",
+   "Q12"
+  ],
+  "note": "设计初值，待调。TC-Q-013。问满 12 问+验货需 14 点，有 2 点取舍。"
+ },
+ "inspection": {
+  "first_inspection_cost": 0,
+  "first_inspection_scope": "全章第一次",
+  "self_inspection_cost": 1,
+  "other_inspection_cost": 2,
+  "note": "取剧情原文第一选项。TC-Q-014。"
+ },
+ "pending": {
+  "chapter_restart_from_day1_morning": {
+   "status": "暂定，待制作人确认",
+   "rule": "允许从第 1 天清晨整章重开，已递出的信不保留，不算读档；不做简易模式",
+   "source": "策划定，经 Cardinal 转达",
+   "abolished": "按累计失败次数开放每日清晨档位的简易模式",
+   "constraints": "不得在失败场面里说破 B，不得保留已递出的信，不得把已没收的担保退回"
+  },
+  "semi_guidance": {
+   "status": "暂定，待制作人确认",
+   "follow": "按策划推荐方案继续（每句从 2–3 个候选里挑一句）",
+   "source": "William 尚未选，经 Cardinal 转达"
+  },
+  "newbie_protection_and_tell_pp": {
+   "status": "暂定，待制作人确认",
+   "follow": "按策划推荐方案继续（方案 D：D1/D2 首输退本金，破绽 +12pp 且首输退本金）",
+   "if_rejected": "需重跑，对照无保本 43.8%、纯随机 48.5%",
+   "source": "William 尚未选，经 Cardinal 转达"
+  }
+ },
+ "tuning_vs_v035": {
+  "blackjack_session_model": "from stochastic-round wins per session to per-hand independent Bernoulli",
+  "bet_cap_by_day": {
+   "from": [
+    6,
+    14,
+    26
+   ],
+   "to": [
+    3,
+    8,
+    40
+   ]
+  },
+  "bet_fraction": {
+   "from": 0.65,
+   "to": "guided 0.5 (gold<10) / 0.65"
+  },
+  "min_bet": 1,
+  "newbie_protection_days": [
+   1,
+   2
+  ],
+  "tell_effect": {
+   "from": "本场赢把数+1",
+   "to": "每把胜率+12pp 且首输退本金"
+  },
+  "easy_win_rate_delta": {
+   "from": -0.05,
+   "to": 0.05
+  },
+  "clue_correct_rate": {
+   "from": "0.95 / 0.90 并存",
+   "to": 0.9
+  },
+  "reason": "纯随机无处理基线失败率48.5%（D1/D2归零率7.3%/21.6%）；方案D失败率20.9%（D1/D2归零率0.5%/4.7%）。"
+ },
+ "scheme_comparison_baseline_market_unfound_tell": {
+  "S0 不处理(纯随机+v0.3.2桌限)": {
+   "fail_pct": 48.5,
+   "mean_gold": 94.1,
+   "d1_zero_pct": 7.3,
+   "d2_zero_pct": 21.6,
+   "easy_fail_pct": 46.1,
+   "standard_fail_pct": 48.5,
+   "hard_fail_pct": 52.8
+  },
+  "A 桌限阶梯+引导比例(无保本)": {
+   "fail_pct": 43.8,
+   "mean_gold": 113.2,
+   "d1_zero_pct": 2.3,
+   "d2_zero_pct": 12.3,
+   "easy_fail_pct": 31.5,
+   "standard_fail_pct": 43.8,
+   "hard_fail_pct": 51.7
+  },
+  "B 资金阶梯桌+保本D1D2": {
+   "fail_pct": 25.7,
+   "mean_gold": 191.2,
+   "d1_zero_pct": 0.5,
+   "d2_zero_pct": 4.8,
+   "easy_fail_pct": 26.3,
+   "standard_fail_pct": 25.7,
+   "hard_fail_pct": 27.9
+  },
+  "C 按天桌限+保本仅D1": {
+   "fail_pct": 31.0,
+   "mean_gold": 139.5,
+   "d1_zero_pct": 0.6,
+   "d2_zero_pct": 5.5,
+   "easy_fail_pct": 21.7,
+   "standard_fail_pct": 31.0,
+   "hard_fail_pct": 38.7
+  },
+  "D 按天桌限+保本D1D2(推荐)": {
+   "fail_pct": 20.9,
+   "mean_gold": 162.1,
+   "d1_zero_pct": 0.5,
+   "d2_zero_pct": 4.7,
+   "easy_fail_pct": 12.0,
+   "standard_fail_pct": 20.9,
+   "hard_fail_pct": 25.8
+  }
+ },
+ "route_results_normal_standard": {
+  "纯打工": {
+   "mean": 10.4,
+   "pass_pct": 0.0,
+   "fail_pct": 100.0,
+   "p10": 4.0,
+   "p90": 16.0
+  },
+  "市场·未发现+破绽": {
+   "mean": 162.1,
+   "pass_pct": 79.1,
+   "fail_pct": 20.9,
+   "p10": 11.6,
+   "p90": 241.3
+  },
+  "市场·发现+破绽": {
+   "mean": 253.1,
+   "pass_pct": 92.0,
+   "fail_pct": 8.0,
+   "p10": 136.9,
+   "p90": 342.6
+  },
+  "市场·未发现无破绽": {
+   "mean": 109.3,
+   "pass_pct": 52.1,
+   "fail_pct": 47.9,
+   "p10": 2.8,
+   "p90": 235.5
+  },
+  "见证人·未发现+破绽": {
+   "mean": 82.7,
+   "pass_pct": 46.4,
+   "fail_pct": 53.6,
+   "p10": 0.0,
+   "p90": 156.4
+  },
+  "见证人·发现+破绽": {
+   "mean": 192.5,
+   "pass_pct": 83.5,
+   "fail_pct": 16.5,
+   "p10": 33.5,
+   "p90": 294.9
+  },
+  "见证人稳·未发现+破绽": {
+   "mean": 146.9,
+   "pass_pct": 83.7,
+   "fail_pct": 16.3,
+   "p10": 68.7,
+   "p90": 207.9
+  },
+  "赌场偏重·未发现+破绽": {
+   "mean": 207.6,
+   "pass_pct": 94.5,
+   "fail_pct": 5.5,
+   "p10": 136.8,
+   "p90": 260.8
+  },
+  "炒股偏重·未发现+破绽": {
+   "mean": 63.4,
+   "pass_pct": 29.9,
+   "fail_pct": 70.1,
+   "p10": 0.0,
+   "p90": 165.0
+  },
+  "炒股偏重·发现+破绽": {
+   "mean": 157.9,
+   "pass_pct": 69.7,
+   "fail_pct": 30.3,
+   "p10": 0.0,
+   "p90": 277.9
+  },
+  "纯剧情": {
+   "mean": 0.0,
+   "pass_pct": 0.0,
+   "fail_pct": 100.0,
+   "p10": 0.0,
+   "p90": 0.0
+  },
+  "失败路线·新手": {
+   "mean": 94.7,
+   "pass_pct": 50.0,
+   "fail_pct": 50.0,
+   "p10": 0.0,
+   "p90": 196.6
+  }
+ },
+ "seal_receipt": {
+  "status": "正式（铜印加强版已拍板后转为正式伏笔）",
+  "number": "三印·己巳·一七四",
+  "required_scene": "D1 白天出门前，月鉴事务所抽屉，不占行动点，必经",
+  "optional_scene": "D2 白天褚鉴窗口办理 E2 时，缴回册可能再次闪过同一编号",
+  "first_read_as": "对 A 的补强（真印也会出事、旧号仍在册、官方记录可被改写）",
+  "after_box_opens": "同一编号会出现在匣中",
+  "must_not": "不得在准备日暗示匣中是这枚印，也不得把回执上的号与№7 的蜡封直接对上"
+ },
+ "chapter_restart": {
+  "in_run_save_or_rewrite": false,
+  "counts_as_save_load": false,
+  "keep_submitted_letter": false,
+  "easy_mode": false,
+  "rule": "允许从第 1 天清晨整章重开，已递出的信不保留，不算读档；不做简易模式",
+  "status": "暂定，待制作人确认"
+ },
+ "decided": {
+  "truth_plan": {
+   "name": "铜印加强版",
+   "status": "已拍板",
+   "source": "经 Cardinal 转达",
+   "meaning": "就是剧情提案 v0.4.1 的方案一正文，没有另外的版本",
+   "strengthening": [
+    "开匣两层翻：先「匣里没有文字」，再出铜印",
+    "编号由梅里克当众读入登记簿（公开口述一经记录即具真印效力）；罗兰·奎停笔；褚鉴确认「编号在册」；全场先听见号码，幻月慢一拍才认出是她离职上交的那一枚",
+    "准备日前场小拍：先拍一件有真印、与灰雀号无关的普通拍品一口价成交，演示「真印+成交＝官方事实」",
+    "D1 交印回执「三印·己巳·一七四」（出门前必经，不占行动点）与 D2 缴回册伏笔转为正式",
+    "设局教学：E5 旧报花絮（「中途离席」被当众划改）+ 呈信前幻月点明要留下一句他必须纠正的错话",
+    "三种失败结局只露印号一角，不说破是谁的印"
+   ]
+  }
+ }
+}

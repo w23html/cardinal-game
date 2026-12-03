@@ -1,0 +1,108 @@
+{
+  "source": "docs/params_v0.3.7.json",
+  "ticksPerVisit": 5,
+  "positionCapByDay": [8, 25, 50],
+  "persistHoldingsAcrossVisits": false,
+  "skillBaseAccuracy": { "novice": 0.58, "normal": 0.7, "expert": 0.82 },
+  "clueCorrectRateIfFound": 0.9,
+  "foundAccuracyRule": 0.9,
+  "foundAccuracyNote": "发现后各技能档统一用 stock.clue_correct_rate_if_found=0.90；已删除 skill.clue_stock_accuracy_bonus / floor。",
+  "difficulty": {
+    "easy": {
+      "normalTick": 0.06,
+      "clueTick": 0.15,
+      "accuracyDelta": 0.08,
+      "normalAccuracy": { "novice": 0.66, "normal": 0.78, "expert": 0.9 }
+    },
+    "standard": {
+      "normalTick": 0.1,
+      "clueTick": 0.25,
+      "accuracyDelta": 0.0,
+      "normalAccuracy": { "novice": 0.58, "normal": 0.7, "expert": 0.82 }
+    },
+    "hard": {
+      "normalTick": 0.1,
+      "clueTick": 0.35,
+      "accuracyDelta": -0.02,
+      "normalAccuracy": { "novice": 0.56, "normal": 0.68, "expert": 0.8 }
+    }
+  },
+  "ordinaryStocks": [
+    {
+      "id": "goldport_appraisal",
+      "name": "金港公估",
+      "color": "#c4a35a",
+      "initialPrice": 12,
+      "tickMax": 0.1,
+      "logo": "天平：一侧金币、一侧蜡封，无隐藏 K 线",
+      "maxTickIsNormal": true,
+      "rumorPushesA": "№7 一经成交，金港公估将获三印行外包"
+    },
+    {
+      "id": "northreef_shipping",
+      "name": "北矶航业",
+      "color": "#2a4b7c",
+      "initialPrice": 8,
+      "tickMax": 0.1,
+      "logo": "灯塔与船首，无隐藏 K 线",
+      "maxTickIsNormal": true,
+      "rumorPushesA": "灰雀号沉没后北矶将垄断南线，黑尔是隐名股东"
+    }
+  ],
+  "clueStock": {
+    "id": "lanyu_forwarding",
+    "hiddenName": "???",
+    "revealedName": "澜羽托运",
+    "clueName": "澜羽托运",
+    "business": "奥瑞港仓储托运行，表面承接码头散货与精密器材",
+    "initialPrice": 10,
+    "ticksPerDay": 5,
+    "totalTicks": 15,
+    "earliestDiscoverSlot": "d2_day",
+    "profitCapped": false,
+    "undiscoveredTickKey": "normalTick",
+    "discoveredTickKey": "clueTick",
+    "sameSignsBeforeAndAfterDiscover": true,
+    "curveMode": "scripted_signed_returns",
+    "scriptedReturns": {
+      "values": [1, -1, 1, 1, -1, 1, 1, -1, 1, 1, 1, 1, 1, -1, 1],
+      "slices": {
+        "d1": [1, -1, 1, 1, -1],
+        "d2": [1, 1, -1, 1, 1],
+        "d3": [1, 1, 1, -1, 1]
+      },
+      "note": "每天 5 跳按日切片。符号对所有难度相同。绝对值按当前是否已发现换成 normalTick 或 clueTick。"
+    }
+  },
+  "logo": {
+    "motif": "三枚叠着的蜡封，压在一只展开的羽形剪影上",
+    "hiddenNameUntilFound": true,
+    "klineMapping": "羽瓣锯齿边即 K 线；五片羽对应近一轮（当日）5 跳，由 scriptedReturns 归一化生成",
+    "viewBox": 128,
+    "ordinaryLogos": {
+      "goldport_appraisal": "天平：一侧金币、一侧蜡封，无 K 线",
+      "northreef_shipping": "灯塔与船首，无 K 线"
+    }
+  },
+  "discovery": {
+    "automatic": false,
+    "earliest": "D2_day",
+    "earliestSlot": "d2_day",
+    "d1": "无名黄铜徽标牌已挂在行情板边，只能看见。选择「端详」或「验货」也只会感到「羽纹像行情，但今天还对不上可交易的名字」，不能完成发现，不能按大波动交易",
+    "anyOneOf": [
+      {
+        "id": 1,
+        "how": "第 2 天白天起，对无名黄铜牌选择「端详」或「验货」，认出羽纹是行情，才算发现",
+        "note": "D1 端详或验货不算发现。最早 D2 白天。"
+      },
+      { "id": 2, "how": "用 E1 或 E1a 底单上的蜡封戳/户名缩写与徽标对纹样，再到交易所对上" },
+      {
+        "id": 3,
+        "how": "听到交易所书记或艾薇说「羽纹看着是饰，有人当行情读」",
+        "optionalHook": "D2夜廊下碎屑「走澜羽的仓」可回头来看牌子"
+      }
+    ],
+    "simFoundAtActionIndex": 2,
+    "simFoundAtMeaning": "0-based；市场路线第 3 个行动=D2 白天一开始即已发现（最早时点）。未发现路线 found_at=99。"
+  }
+}

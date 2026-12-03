@@ -1,0 +1,27 @@
+{
+  "source": "params_v0.3.7.json + 策划推荐（待制作人拍板：25 金扣费；chapter_restart 待制作人确认）",
+  "judgeAt": "after_d3_night_lodge_and_placeholder_evidence",
+  "chapterRestart": {
+    "status": "暂定，待制作人确认",
+    "note": "待制作人确认。以下为 params v0.3.7 建议值。已废止按累计失败次数开放每日清晨档位的简易模式。",
+    "rule": "允许从第 1 天清晨整章重开，已递出的信不保留，不算读档；不做简易模式",
+    "inRunSaveOrRewrite": false,
+    "countsAsSaveLoad": false,
+    "keepSubmittedLetter": false,
+    "easyMode": false
+  },
+  "success": {
+    "id": "success_threshold",
+    "when": "gold >= 100",
+    "title": "异议担保已缴",
+    "body": "余额够缴 100 金异议担保。正片将进入拍卖会设局。——Demo 到此通关。"
+  },
+  "fail": {
+    "id": "fail_threshold",
+    "when": "gold < 100",
+    "title": "真相的价钱被人付过了",
+    "body": "她只能坐进旁听席。№7 以 100 币一口价落槌，匣子不开。收句：「真相的价钱被人付过了。不是你。」这是失败结局，不是可继续的支线。",
+    "retry": "播放后再从第 1 天清晨整章重开；不算读档；不保留已递出的信；不做简易模式。",
+    "mapsToFormal": "trap_fail_endings.jia（触发相同：凑不满 100）。Demo 不要出印面特写，也不要露出印号一角。"
+  }
+}
