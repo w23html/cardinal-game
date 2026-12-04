@@ -1,0 +1,78 @@
+{
+  "paramsVersion": "v0.3.7",
+  "source": "docs/params_v0.3.7.json",
+  "official": true,
+  "officeName": "月鉴事务所",
+  "heroName": "幻月",
+  "heroAddress": ["幻月", "幻月小姐", "鉴价师"],
+  "startGold": 3,
+  "thresholdGold": 100,
+  "days": 3,
+  "slots": ["day", "night"],
+  "apPerDay": 2,
+  "lodgeCost": 2,
+  "fatigueEnabled": true,
+  "sleepPlace": "月鉴事务所廊下",
+  "maxCasinoHandsPerDay": 5,
+  "stockTicksPerVisit": 5,
+  "allowDeposit": false,
+  "allowPawn": false,
+  "fatigue": {
+    "tier1": { "afterUnpaidNights": 1, "accuracyDelta": -0.1, "accuracyPp": -10, "appliesTo": ["stock", "audit"], "wageMul": 0.8, "shopMul": 1.0 },
+    "tier2": { "afterUnpaidNights": 2, "accuracyDelta": -0.2, "accuracyPp": -20, "appliesTo": ["stock", "audit"], "wageMul": 0.6, "shopMul": 1.5 },
+    "accuracyPpNote": "accuracy_pp 只用于 stock/audit 模拟。appliesTo 缺省时按 [stock, audit] 解释。不作用于 21 点。",
+    "cap": 2
+  },
+  "shopMulAppliesTo": ["npc_pu_san", "npc_zhou_mian", "loc_telegraph", "npc_aivi"],
+  "shopMulExempt": ["E5", "dealer_tell"],
+  "shopMulExemptFormal": {
+    "note": "仅正式版商店。疲惫 II 加价排除见 lodging.cannot_pay.fatigue_II.price_exempt：E5 报摊、麻婆处 E4_half、麻婆处 F3。F3 若在艾薇处买仍 ×1.5。Demo 不实装这些商店。",
+    "items": ["E5", "E4_half@mapo", "F3@mapo"]
+  },
+  "judgeAt": "after_d3_night_lodge_and_placeholder_evidence",
+  "demoEvidenceBundle": {
+    "status": "pending_producer",
+    "note": "待制作人拍板。以下为策划推荐值。",
+    "gold": 25,
+    "label": "情报筹备（正片买证据的占位）",
+    "composition": { "E7": 8, "E5": 3, "E2": 8, "E3": 6 },
+    "ifCannotPayBundle": "deduct_to_zero_then_judge"
+  },
+  "actions": [
+    { "id": "blackjack", "label": "赌场 21 点", "apCost": 1, "place": "赌场·荷官沈秋" },
+    { "id": "stock", "label": "交易所炒股", "apCost": 1, "place": "交易所·艾薇" },
+    { "id": "work", "label": "账房查错账", "apCost": 1, "place": "账房街·周记账房" }
+  ],
+  "npc_shen_qiu": { "name": "沈秋", "alias": "骰子沈", "gender": "female" },
+  "office": {
+    "name": "月鉴事务所",
+    "formal_name": "月鉴事务所",
+    "rename_note": "事务所正式名一律使用月鉴事务所（含回所、开所表述）。"
+  },
+  "alignedStory": "剧情提案 v0.4.1（铜印加强版已由 Cardinal 转达定为第一章真相；v0.4.2 仅定稿收尾、结构不变，不必等）",
+  "evidenceDisplayNames": {
+    "F1": "№7 内定买家名单",
+    "F3": "遇难者家属委托书",
+    "E4_half": "软底靴传闻"
+  },
+  "sealReceipt": {
+    "status": "正式（铜印加强版已拍板后转为正式伏笔）",
+    "number": "三印·己巳·一七四",
+    "requiredScene": "D1 白天出门前，月鉴事务所抽屉，不占行动点，必经",
+    "demoRequired": true,
+    "demoNote": "抽屉里压着一张交印回执。纸页发黄，编号写得清楚。你看过，把纸放回去。今天可以出门了。",
+    "optionalScene": "D2 白天褚鉴窗口办理 E2 时，缴回册可能再次闪过同一编号",
+    "firstReadAs": "对 A 的补强（真印也会出事、旧号仍在册、官方记录可被改写）",
+    "afterBoxOpens": "同一编号会出现在匣中",
+    "mustNot": "不得在准备日暗示匣中是这枚印，也不得把回执上的号与№7 的蜡封直接对上"
+  },
+  "chapterRestart": {
+    "status": "暂定，待制作人确认",
+    "note": "待制作人确认。以下为 params v0.3.7 建议值，不得写成已拍板。已废止：按累计失败次数开放每日清晨档位的简易模式。",
+    "rule": "允许从第 1 天清晨整章重开，已递出的信不保留，不算读档；不做简易模式",
+    "inRunSaveOrRewrite": false,
+    "countsAsSaveLoad": false,
+    "keepSubmittedLetter": false,
+    "easyMode": false
+  }
+}

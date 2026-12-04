@@ -1,0 +1,29 @@
+{
+  "source": "docs/params_v0.3.7.json",
+  "items": [
+    {
+      "id": "dealer_tell",
+      "name": "这一眼",
+      "price": 8,
+      "usesPerRun": 1,
+      "apCost": 0,
+      "npc": "沈秋",
+      "buyLocation": "D1 夜赌场门口必经事件",
+      "chargeTiming": "use_then_charge",
+      "tellPriceFatigueScaled": false,
+      "effect": {
+        "status": "pending_producer_confirm",
+        "note": "待制作人确认。以下为 params v0.3.6 建议值：本场每把胜率 +12pp（dealer_tell.win_rate_bonus_pp = 12），且本场第一次输退回本金（refund_first_loss = true）。不要再实现已废弃的「本场赢把数 +1」。winRateBonus 取 0 视为关闭加成。",
+        "winRateBonus": 0.12,
+        "refundFirstLoss": true
+      },
+      "mustGetMainline": true,
+      "demoAcquire": {
+        "type": "forced_on_d1_night_gate",
+        "notOptionalShop": true,
+        "canUseIfBroke": true,
+        "ifCannotPay": "use_then_deduct_to_zero"
+      }
+    }
+  ]
+}

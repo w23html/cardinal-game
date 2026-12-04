@@ -1,0 +1,62 @@
+{
+  "source": "docs/params_v0.3.7.json",
+  "skillBaseAccuracy": { "novice": 0.55, "normal": 0.7, "expert": 0.85 },
+  "demoGrantsEvidenceItems": false,
+  "misMark": { "payForThatSpot": false, "deductBase": false },
+  "payout": "floor_to_whole_gold(fullCents * max(0, correct - falseMarkPenalty * false) / errorRows / 100) * 100",
+  "fullPay": "base + perSpot * 错误行总数，再乘疲惫工资倍率",
+  "falseMarkPenalty": 1,
+  "maxMarksUi": "forbid_over_cap",
+  "auditFieldsPendingParams": "v0.3.8 将增加 audit.false_mark_penalty、audit.max_marks；发布前代码用默认值",
+  "fatigueWageMulApplies": true,
+  "accuracySimOnly": true,
+  "accuracyNote": "skill / accuracyDelta / accuracy 表为 simOnly，只约束策划模拟器。Demo 由玩家自己标错账，代码不得用这些正确率掷骰。疲惫在 Demo 只改工资倍率与商店倍率，不改 21 点胜率。accuracy_pp 只用于 stock/audit 模拟。",
+  "difficulty": {
+    "easy": {
+      "base": 5,
+      "perSpot": 1,
+      "accuracyDelta": 0.15,
+      "spotsByDay": [2, 2, 2],
+      "accuracy": { "novice": 0.7, "normal": 0.85, "expert": 0.97 },
+      "expected": { "novice": 6.4, "normal": 6.7, "expert": 6.9 },
+      "range": [5, 7]
+    },
+    "standard": {
+      "base": 4,
+      "perSpot": 1,
+      "accuracyDelta": 0.0,
+      "spotsByDay": [3, 2, 2],
+      "accuracy": { "novice": 0.55, "normal": 0.7, "expert": 0.85 },
+      "expectedByDay": {
+        "1": { "novice": 5.7, "normal": 6.1, "expert": 6.5 },
+        "2": { "novice": 5.1, "normal": 5.4, "expert": 5.7 },
+        "3": { "novice": 5.1, "normal": 5.4, "expert": 5.7 }
+      },
+      "rangeD1": [4, 7],
+      "rangeD2D3": [4, 6]
+    },
+    "hard": {
+      "base": 2,
+      "perSpot": 2,
+      "accuracyDelta": -0.15,
+      "spotsByDay": [3, 3, 3],
+      "accuracy": { "novice": 0.4, "normal": 0.55, "expert": 0.7 },
+      "expected": { "novice": 4.4, "normal": 5.3, "expert": 6.2 },
+      "range": [2, 8]
+    }
+  },
+  "errorDefs": {
+    "d1": [
+      { "id": "predated_sale", "text": "「家属卖家」货款日期写在拍卖之前" },
+      { "id": "fee_unpaid_but_outflow", "text": "手续费栏写未付，出金已经发生", "grants": "E1a" },
+      { "id": "label_vs_escrow_path", "text": "付款人标签写「卖家代理人」，路径经过三印行托管户", "grants": "E1" }
+    ],
+    "d2d3": "同类小洗售，强化「标签不是路径」，不再重复发放 E1"
+  },
+  "d1Hints": {
+    "grantHintAt": 2,
+    "hintAt2": "佣金那一页，总像不想被人看见。",
+    "grantFullHintAt": 3,
+    "hintAt3": "底单上还有一条经过托管户的路径。（正片此处发放完整 E1。）"
+  }
+}
